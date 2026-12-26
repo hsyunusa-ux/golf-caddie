@@ -93,6 +93,7 @@ header.top h1{font-size:19px;margin:0;font-weight:700;letter-spacing:-.01em}
 .seg button,.chips button{min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:14px;font-weight:500;padding:4px 6px}
 .seg button[aria-pressed="true"],.chips button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
 .seg button.penb[aria-pressed="true"]{background:var(--bad);border-color:var(--bad);color:#fff}
+.seg.rel button{font-family:var(--display);font-size:24px;font-weight:600;min-height:54px}
 .chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 input[type=text],input[type=date],textarea{width:100%;min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:10px 12px}
 textarea{min-height:64px;resize:vertical}
@@ -252,6 +253,7 @@ const roundsList = () => Object.keys(S.rounds).map(id=>Object.assign({id},S.roun
 const holeCount = r => Object.keys(r.holes||{}).length;
 const diffClass = d => d<=-1 ? "s-good" : d===0 ? "" : d===1 ? "s-warn" : "s-bad";
 const scoreName = d => ({"-3":"알바트로스","-2":"이글","-1":"버디","0":"파","1":"보기","2":"더블보기","3":"트리플보기"}[d] || (d>0?"+"+d:String(d)));
+const relText = d => d===0 ? "E" : (d>0?"+":"")+d;
 const toParText = d => d===0 ? "이븐" : (d>0?"+":"")+d;
 function totals(r){ let s=0,p=0,k=0; for(const n in r.holes){ s+=r.holes[n].score; p+=parOf(r.course,+n); k++; } return {s,p,k,d:s-p}; }
 
@@ -406,7 +408,7 @@ function vPlay(){
   const cur = e || {score:par, tee:"", pen:0, putts:2, around:0, miss:[], memo:""};
   const ad = advise(c, n, r.id), hcp = COURSES[c].hcp, note = noteOf(c,n);
   let strip = "";
-  for(let i=1;i<=18;i++){ const x=r.holes[i]; strip += `<button class="hchip ${i===n?"on":""} ${x?diffClass(x.score-parOf(c,i)):""}" data-act="hole" data-v="${i}" aria-label="${i}번 홀"><small>${i}</small><b>${x?x.score:"·"}</b></button>`; }
+  for(let i=1;i<=18;i++){ const x=r.holes[i]; strip += `<button class="hchip ${i===n?"on":""} ${x?diffClass(x.score-parOf(c,i)):""}" data-act="hole" data-v="${i}" aria-label="${i}번 홀"><small>${i}</small><b>${x?relText(x.score-parOf(c,i)):"·"}</b></button>`; }
   const d = cur.score - par;
   let h = `<p class="sub" style="margin:0"><b>${COURSES[c].name}</b> · ${esc(md(r.date))} · ${t.k?`${t.k}홀 ${t.s}타 (${toParText(t.d)})`:"기록 시작 전"}</p>
   <div class="strip" role="tablist" aria-label="홀 고르기">${strip}</div>
@@ -419,8 +421,8 @@ function vPlay(){
   </section>
   <section class="card">
     <h2>${n}번 홀 기록${e?"":' <span class="sub" style="font-weight:400">(아직 저장 전)</span>'}</h2>
-    <div class="field"><span class="lab">타수<span class="hint scorelab" style="text-align:left;color:var(--${d<=0?"good":d===1?"warn":"bad"})">${scoreName(d)}</span></span>
-      <div class="step big"><button data-act="inc" data-f="score" data-d="-1" aria-label="타수 줄이기">−</button><output>${cur.score}</output><button data-act="inc" data-f="score" data-d="1" aria-label="타수 늘리기">+</button></div></div>
+    <div><div class="field" style="margin-bottom:6px"><span class="lab">타수</span><b class="num" style="font-size:24px;color:var(--${d<=0?"good":d===1?"warn":"bad"})">${cur.score}타 · ${scoreName(d)}</b></div>
+      <div class="seg rel">${[-2,-1,0,1,2,3,4,5].map(x=>`<button data-act="rel" data-v="${x}" aria-pressed="${x===5 ? d>=5 : d===x}">${x===5 ? (d>5 ? "+"+d+" ↑" : "+5 ↑") : relText(x)}</button>`).join("")}</div></div>
     <hr>
     <div><div class="lab" style="font-weight:500;font-size:15px;margin-bottom:6px">티샷</div>
       <div class="seg">
@@ -547,6 +549,7 @@ document.addEventListener("click", ev=>{
   else if(a==="prev"){ if(S.ui.hole>1) S.ui.hole--; }
   else if(a==="next"){ if(r){ entry(); touchRound(r); if(S.ui.hole<18) S.ui.hole++; window.scrollTo(0,0); } }
   else if(a==="inc" && r){ const e=entry(), f=b.dataset.f, nv=(e[f]||0)+(+b.dataset.d); e[f] = Math.max(LIM[f][0], Math.min(LIM[f][1], nv)); touchRound(r); }
+  else if(a==="rel" && r){ const e=entry(), p=parOf(r.course,S.ui.hole), x=+v; e.score = x===5 ? (e.score-p>=5 ? Math.min(15, e.score+1) : p+5) : Math.max(1, p+x); touchRound(r); }
   else if(a==="tee" && r){ const e=entry(); e.tee = e.tee===v ? "" : v; if(e.tee==="pen" && !e.pen) e.pen = 1; touchRound(r); }
   else if(a==="club" && r){ const e=entry(); e.club = e.club===v ? "" : v; touchRound(r); }
   else if(a==="miss" && r){ const e=entry(); e.miss = e.miss||[]; const i=e.miss.indexOf(v); if(i>=0) e.miss.splice(i,1); else e.miss.push(v); touchRound(r); }

@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>골프 캐디 노트</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1c6a43">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="claude:search" content="휴대폰으로 쓰는 골프 라운드 기록장 겸 캐디 노트. 홀마다 타수, 티샷 결과, 벌타, 퍼팅, 실수를 큰 단추로 기록하면 다음 라운드에서 같은 홀에 섰을 때 지난 실수 경고와 홀 메모를 보여 준다. 최근 라운드로 약점을 진단하고 연습 처방과 점수 추세를 보여 주는 스코어카드 앱.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* 배치: 한 손으로 쓰는 스코어카드. 위 = 캐디 조언, 가운데 = 큰 단추 입력, 아래 = 고정 메뉴 */
+:root{
+  --bg:#eef2ec; --surface:#ffffff; --ink:#16241b; --muted:#5d6b62; --line:#d5ddd4;
+  --accent:#1c6a43; --accent-ink:#ffffff; --accent-soft:#dcebe1;
+  --good:#1c6a43; --warn:#a85b06; --bad:#b3261e; --warn-soft:#fbefd9; --bad-soft:#fbe4e1; --info-soft:#e6ecef;
+  --display:"Barlow Condensed","Noto Sans KR",system-ui,sans-serif;
+  --body:"Noto Sans KR",system-ui,-apple-system,"Malgun Gothic",sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1511; --surface:#17211b; --ink:#e7eee8; --muted:#9aa89f; --line:#2b3a31;
+    --accent:#58b782; --accent-ink:#08130c; --accent-soft:#1d3327;
+    --good:#58b782; --warn:#e2a04a; --bad:#f0857c; --warn-soft:#3a2c14; --bad-soft:#3d1f1c; --info-soft:#1f2a2e;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1511; --surface:#17211b; --ink:#e7eee8; --muted:#9aa89f; --line:#2b3a31;
+  --accent:#58b782; --accent-ink:#08130c; --accent-soft:#1d3327;
+  --good:#58b782; --warn:#e2a04a; --bad:#f0857c; --warn-soft:#3a2c14; --bad-soft:#3d1f1c; --info-soft:#1f2a2e;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;max-width:100%;overflow-x:hidden}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.5;padding-bottom:84px;-webkit-text-size-adjust:100%}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.wrap{width:100%;max-width:560px;min-width:0;margin:0 auto;padding:0 16px;display:flex;flex-direction:column;gap:14px}
+.wrap>*{min-width:0;max-width:100%}
+.seg button,.chips button{overflow-wrap:anywhere;word-break:keep-all}
+header.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0 2px}
+header.top h1{font-size:19px;margin:0;font-weight:700;letter-spacing:-.01em}
+.pill{font-size:12px;padding:3px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:500;white-space:nowrap}
+.pill.wait{background:var(--warn-soft);color:var(--warn)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.card h2{margin:0;font-size:16px;font-weight:700;text-wrap:balance}
+.sub{color:var(--muted);font-size:13px;margin:0}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grow{flex:1 1 0;min-width:0}
+.btn{min-height:48px;padding:10px 16px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-weight:500}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+.btn.danger{color:var(--bad);border-color:var(--bad)}
+.btn.small{min-height:40px;padding:6px 12px;font-size:14px}
+.btn.block{width:100%}
+.num{font-family:var(--display);font-variant-numeric:tabular-nums}
+/* 홀 띠 */
+.strip{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}
+.strip::-webkit-scrollbar{display:none}
+.hchip{flex:0 0 auto;width:44px;height:52px;border-radius:10px;border:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:0}
+.hchip small{font-size:11px;color:var(--muted);line-height:1.1}
+.hchip b{font-family:var(--display);font-size:20px;line-height:1.1;font-weight:600}
+.hchip.on{border:2px solid var(--accent)}
+.hchip.s-good b{color:var(--good)} .hchip.s-warn b{color:var(--warn)} .hchip.s-bad b{color:var(--bad)}
+/* 캐디 카드 */
+.holehead{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.holehead .big{font-family:var(--display);font-size:44px;font-weight:700;line-height:1}
+.holehead .meta{font-family:var(--display);font-size:22px;font-weight:600;color:var(--muted)}
+.tips{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+.tip{border-left:5px solid var(--muted);background:var(--info-soft);border-radius:0 10px 10px 0;padding:9px 12px;font-size:15px}
+.tip.warn{border-color:var(--warn);background:var(--warn-soft)}
+.tip.bad{border-color:var(--bad);background:var(--bad-soft)}
+.tip.good{border-color:var(--good);background:var(--accent-soft)}
+.tip b{display:block;font-size:12px;font-weight:700;margin-bottom:1px}
+.tip.warn b{color:var(--warn)} .tip.bad b{color:var(--bad)} .tip.good b{color:var(--good)} .tip b{color:var(--muted)}
+.note{background:var(--bg);border-radius:10px;padding:10px 12px;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}
+/* 입력 */
+.field{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.field>.lab,.field>label{flex:1 1 90px;min-width:0}
+.field>label,.field>span.lab{font-weight:500;font-size:15px}
+.field .hint{display:block;font-size:12px;color:var(--muted);font-weight:400}
+.step{display:flex;align-items:center;gap:8px}
+.step button{width:52px;height:52px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:26px;line-height:1;font-weight:500}
+.step output{min-width:44px;text-align:center;font-family:var(--display);font-size:34px;font-weight:700;line-height:1}
+.step.big output{font-size:48px;min-width:56px}
+.scorelab{font-size:13px;font-weight:700;text-align:right}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.seg button,.chips button{min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:14px;font-weight:500;padding:4px 6px}
+.seg button[aria-pressed="true"],.chips button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
+.seg button.penb[aria-pressed="true"]{background:var(--bad);border-color:var(--bad);color:#fff}
+.chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+input[type=text],input[type=date],textarea{width:100%;min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:10px 12px}
+textarea{min-height:64px;resize:vertical}
+hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
+/* 타일·표 */
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tile{background:var(--bg);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.tile span{font-size:12px;color:var(--muted)}
+.tile b{font-family:var(--display);font-size:28px;font-weight:700;line-height:1.05}
+.tile.bad b{color:var(--bad)} .tile.warn b{color:var(--warn)}
+.sc{overflow-x:auto}
+.sc table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14px}
+.sc th,.sc td{border:1px solid var(--line);padding:5px 0;text-align:center;min-width:28px}
+.sc th{font-weight:500;color:var(--muted);font-size:12px}
+.sc td.rowlab,.sc th.rowlab{min-width:44px;font-size:12px;color:var(--muted)}
+.sc td.s-good{color:var(--good);font-weight:700} .sc td.s-warn{color:var(--warn);font-weight:700} .sc td.s-bad{color:var(--bad);font-weight:700}
+.list{display:flex;flex-direction:column}
+.item{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line);background:none;border-left:0;border-right:0;border-bottom:0;text-align:left;width:100%}
+.item:first-child{border-top:0}
+.item .sco{font-family:var(--display);font-size:30px;font-weight:700;min-width:54px}
+.item .t{flex:1;min-width:0}
+.item .t b{display:block;font-size:15px}
+.item .t span{font-size:13px;color:var(--muted)}
+.tag{font-size:11px;padding:2px 8px;border-radius:999px;background:var(--warn-soft);color:var(--warn);font-weight:700}
+.rx{display:flex;flex-direction:column;gap:8px}
+.rxi{border-left:5px solid var(--warn);background:var(--warn-soft);border-radius:0 10px 10px 0;padding:10px 12px}
+.rxi.bad{border-color:var(--bad);background:var(--bad-soft)}
+.rxi b{display:block;font-size:15px}
+.rxi span{font-size:14px}
+.chart text{font-family:var(--display);fill:var(--muted);font-size:13px}
+.chart .v{fill:var(--ink);font-size:15px;font-weight:600}
+.chart polyline{fill:none;stroke:var(--accent);stroke-width:2.5}
+.chart circle{fill:var(--surface);stroke:var(--accent);stroke-width:2.5}
+.chart circle.last{fill:var(--accent)}
+.chart line{stroke:var(--line)}
+.crow{display:flex;flex-direction:column;gap:8px;padding:12px 0;border-top:1px solid var(--line)}
+.crow:first-child{border-top:0}
+.pars{display:flex;gap:6px}
+.pars button{width:44px;height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-family:var(--display);font-size:18px;font-weight:600}
+.pars button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+/* 아래 메뉴 */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);display:flex;justify-content:center}
+nav.tabs div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%;max-width:560px}
+nav.tabs button{min-height:60px;border:0;background:none;font-size:14px;font-weight:500;color:var(--muted);border-top:3px solid transparent}
+nav.tabs button[aria-current="page"]{color:var(--accent);border-top-color:var(--accent);font-weight:700}
+/* 확인 창 */
+.dim{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:24px}
+.dim .card{max-width:360px;width:100%}
+@media (max-width:360px){.seg{grid-template-columns:repeat(2,minmax(0,1fr))}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (prefers-reduced-motion:no-preference){.btn,.seg button,.chips button{transition:background .12s}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top"><h1>골프 캐디 노트</h1><span class="pill" id="status">준비 중</span></header>
+  <main id="app" class="wrap" style="padding:0"></main>
+</div>
+<nav class="tabs" aria-label="메뉴"><div>
+  <button data-act="tab" data-v="home" id="tab-home">홈</button>
+  <button data-act="tab" data-v="play" id="tab-play">플레이</button>
+  <button data-act="tab" data-v="stats" id="tab-stats">분석</button>
+  <button data-act="tab" data-v="course" id="tab-course">코스</button>
+</div></nav>
+<div id="dlg"></div>
+
+<script>
+"use strict";
+/* ---------- 코스 기본 자료 ---------- */
+const TEES = ["퍼플","오렌지","화이트","골드","틸"];
+const COURSES = {
+  lake:  {name:"Lake",  pars:[4,4,3,5,4,4,5,3,4, 4,4,5,4,5,3,4,3,4], hcp:[11,1,15,9,5,13,3,17,7, 4,16,12,2,8,6,14,18,10],
+    yards:[
+      [390,428,197,536,431,442,557,213,430,434,445,522,472,545,230,352,214,476],
+      [364,381,178,517,396,418,521,182,379,397,387,493,427,510,192,334,174,398],
+      [319,361,155,480,345,365,489,159,351,365,356,459,361,474,174,297,143,365],
+      [290,314,133,427,335,343,462,139,329,341,298,418,348,390,103,285,131,346],
+      [285,302,92,399,308,295,418,103,276,276,239,391,332,378,86,247,119,327]],
+    tips:[
+      "페어웨이 벙커보다 짧게 또는 오른쪽으로. 큰 그린 앞 왼쪽·오른쪽에 해저드.",
+      "왼쪽과 그린 뒤쪽이 물. 오른쪽은 페어웨이 벙커. 바람을 확인.",
+      "짧거나 왼쪽이면 호수. 그린 오른쪽에 깊은 벙커와 움푹한 곳.",
+      "파 5. 225야드 안쪽 오르막 어프로치는 한 클럽 길게. 굴곡 많은 그린.",
+      "높은 티. 가로지르는 벙커 3개. 여러 단으로 된 그린.",
+      "1번 홀과 함께 쓰는 그린. 페어웨이 벙커 왼쪽, 숨은 호수보다 짧게. 그린이 매우 깊음.",
+      "벙커와 호수가 빗나간 공을 잡음. 그린이 3단.",
+      "맞히기 어려운 그린. 그린 앞쪽이 낮음.",
+      "오르막 파 4. 높은 그린이 페어웨이에서 안 보임. 왼쪽에 페어웨이 벙커.",
+      "가장 어려운 홀 중 하나. 높은 그린, 앞의 벙커 때문에 실제보다 가까워 보임.",
+      "티에서 멀어지며 기우는 여러 단 페어웨이. 세컨샷은 오르막 맞바람. 그린은 뒤에서 앞으로 경사.",
+      "왼쪽 전체가 호수. 생각보다 오른쪽을 겨냥.",
+      "오르막 맞바람. 페어웨이 오른쪽이 급하게 떨어짐. 페어웨이 벙커 피하기.",
+      "파 5, 작은 그린. 티샷은 욕심과 안전 중 선택.",
+      "아일랜드 그린(대표 홀). 바람이 돌기 때문에 클럽 선택 주의.",
+      "짧은 파 4. 거리보다 위치. 그린 앞 습지 피하기.",
+      "그린에 떨어진 공이 왼쪽으로 구름. 깃대 오른쪽을 겨냥.",
+      "페어웨이를 꼭 지킬 것. 그린 왼쪽 빈 곳은 안전. 그린에 능선이 지나감."],
+    src:"파·거리·홀 안내는 RTJ 공식 사이트(rtjgolf.com), 핸디캡은 GolfPass 스코어카드에서 가져왔습니다. 실제 카드와 다르면 여기서 고치세요."},
+  links: {name:"Links", pars:[4,5,3,4,4,5,4,4,3, 4,3,5,4,4,5,3,4,4], hcp:null,
+    yards:[
+      [423,556,206,425,465,560,472,345,215,370,260,582,424,467,530,195,438,471],
+      [396,520,182,409,413,532,446,319,170,326,194,532,378,422,500,168,404,427],
+      [366,470,151,360,375,499,409,299,146,309,160,493,352,372,467,144,368,385],
+      [274,436,139,305,275,412,351,263,122,289,135,426,331,315,424,120,347,344],
+      [235,385,110,262,234,384,318,234,91,242,69,370,257,285,362,93,312,301]],
+    tips:[
+      "오르막 어프로치, 한 클럽 길게. 짧으면 공이 굴러 내려옴.",
+      "여러 단 페어웨이. 세컨샷 오른쪽에 페어웨이 벙커와 호수.",
+      "하트 모양 그린. 티샷은 그린 가운데로.",
+      "티샷으로 호수 모서리를 넘기려 하지 말 것. 그린 앞과 뒤에 벙커.",
+      "오른쪽 페어웨이 벙커는 장타자만 넘김. 높은 그린이라 어프로치 때 그린이 안 보임.",
+      "세 번에 가는 파 5. 페어웨이 벙커 피하기. 그린 앞 오른쪽이 습지.",
+      "가장 어려운 홀 중 하나. 높낮이 차가 큰 여러 단 그린.",
+      "받침대처럼 솟은 그린. 앞 왼쪽이 호수. 티샷 거리는 필요 없음.",
+      "물로 둘러싸인 반도 그린. 짧은 쪽만 안전. 그린 깊이 50야드 이상.",
+      "짧은 파 4. 높은 그린이 앞 오른쪽에서 뒤 왼쪽으로 경사.",
+      "습지를 넘겨야 하는 파 3. 솟은 그린.",
+      "그린에 가까울수록 페어웨이가 좁아짐. 그린에 능선 2개.",
+      "둘로 나뉜 페어웨이: 왼쪽은 모험, 오른쪽은 안전. 어프로치는 습지를 넘김.",
+      "페어웨이 오른쪽 높은 쪽으로. 그린 앞에 깊은 벙커 2개.",
+      "왼쪽 페어웨이 벙커는 장타자만 넘김. 높은 그린 앞에 깊은 벙커 2개.",
+      "그린 앞 깊은 벙커 피하기.",
+      "내리막 티샷. 페어웨이 벙커 왼쪽으로.",
+      "티샷은 습지를 넘기고 큰 벙커를 피해야 함. 세컨샷은 물을 넘겨 솟은 그린으로."],
+    src:"파·거리·홀 안내는 RTJ 공식 사이트(rtjgolf.com)에서 가져왔습니다. 공식 사이트에 홀 핸디캡은 없어 비워 두었습니다."}
+};
+const MISS = {bunker:"벙커", water:"물", short:"짧았음", long:"길었음", duff:"뒤땅·탑볼", chip:"어프로치 실수"};
+const MISS_TIP = {
+  bunker:k=>`벙커에 ${k}번 빠졌습니다. 벙커 반대쪽을 겨냥하세요.`,
+  water:k=>`물에 ${k}번 빠졌습니다. 물 쪽을 피해 넉넉하게 치세요.`,
+  short:k=>`${k}번 짧았습니다. 한 클럽 길게 잡으세요.`,
+  long:k=>`${k}번 길었습니다. 한 클럽 짧게 잡으세요.`,
+  duff:k=>`뒤땅·탑볼이 ${k}번 나왔습니다. 서두르지 말고 리듬만 생각하세요.`,
+  chip:k=>`그린 주변 실수가 ${k}번 있었습니다. 굴리는 어프로치로 안전하게 붙이세요.`
+};
+
+/* ---------- 상태 ---------- */
+const KEY = "golfcaddie.v1";
+let S = {rounds:{}, holes:{}, del:[], ui:{tab:"home", rid:null, hole:1, course:"lake", view:null}};
+try{ const raw = localStorage.getItem(KEY); if(raw){ const o = JSON.parse(raw); if(o && o.rounds) S = Object.assign(S, o); } }catch(e){}
+S.del = S.del || []; S.ui = Object.assign({tab:"home", rid:null, hole:1, course:"lake", view:null}, S.ui||{});
+function persist(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
+
+let db = null, dbState = "connecting", ready = {rounds:false, holes:false}, pumping = false, saveErr = false, needRender = false;
+
+/* ---------- 도우미 ---------- */
+const esc = s => String(s==null?"":s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const f1 = x => (Math.round(x*10)/10).toFixed(1);
+const today = () => { const d=new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
+const md = s => { const p=String(s||"").split("-"); return p.length===3 ? (+p[1])+"/"+(+p[2]) : s; };
+const parOf = (c,n) => { const h=S.holes[c+"-"+n]; return (h && h.par) || COURSES[c].pars[n-1]; };
+const teeIdx = r => { const t = r && r.tee!=null ? r.tee : S.ui.tee; return t>=0 && t<5 ? t : 2; };
+const yardOf = (c,n,t) => COURSES[c].yards[t][n-1];
+const noteOf = (c,n) => { const h=S.holes[c+"-"+n]; return (h && h.note) || ""; };
+const roundsList = () => Object.keys(S.rounds).map(id=>Object.assign({id},S.rounds[id])).sort((a,b)=> a.date===b.date ? (b.id>a.id?1:-1) : (b.date>a.date?1:-1));
+const holeCount = r => Object.keys(r.holes||{}).length;
+const diffClass = d => d<=-1 ? "s-good" : d===0 ? "" : d===1 ? "s-warn" : "s-bad";
+const scoreName = d => ({"-3":"알바트로스","-2":"이글","-1":"버디","0":"파","1":"보기","2":"더블보기","3":"트리플보기"}[d] || (d>0?"+"+d:String(d)));
+const toParText = d => d===0 ? "이븐" : (d>0?"+":"")+d;
+function totals(r){ let s=0,p=0,k=0; for(const n in r.holes){ s+=r.holes[n].score; p+=parOf(r.course,+n); k++; } return {s,p,k,d:s-p}; }
+
+/* ---------- 저장 (서버) ---------- */
+function touchRound(r){ r.updatedAt = Date.now(); r._synced = false; persist(); schedulePump(); paintStatus(); }
+function touchHole(id){ const h=S.holes[id]; h.updatedAt = Date.now(); h._synced = false; persist(); schedulePump(); paintStatus(); }
+let pumpTimer = null;
+function schedulePump(){ clearTimeout(pumpTimer); pumpTimer = setTimeout(pump, 700); }
+function nextJob(){
+  if(S.del.length){ const key=S.del[0]; return async()=>{ await db.doc(key).delete(); S.del = S.del.filter(k=>k!==key); }; }
+  for(const kind of ["rounds","holes"]) for(const id in S[kind]){
+    const it = S[kind][id];
+    if(!it._synced){ const stamp = it.updatedAt; return async()=>{
+      const body = JSON.parse(JSON.stringify(it)); delete body._synced;
+      await db.doc(kind+"/"+id).set(body);
+      if(S[kind][id] && S[kind][id].updatedAt===stamp) S[kind][id]._synced = true;
+    }; }
+  }
+  return null;
+}
+async function pump(){
+  if(!db || !ready.rounds || !ready.holes || pumping) return;
+  pumping = true;
+  try{
+    for(;;){
+      const job = nextJob(); if(!job) break;
+      try{ await job(); saveErr = false; }
+      catch(e){ saveErr = true; setTimeout(pump, 15000); break; }
+      persist(); paintStatus();
+    }
+  } finally { pumping = false; paintStatus(); }
+}
+function merge(kind, snap){
+  const seen = {};
+  snap.docs.forEach(d=>{
+    const v = d.data(); if(!v) return; seen[d.id] = 1;
+    if(S.del.indexOf(kind+"/"+d.id) >= 0) return;
+    const loc = S[kind][d.id];
+    if(!loc || (v.updatedAt||0) > (loc.updatedAt||0)) S[kind][d.id] = Object.assign(JSON.parse(JSON.stringify(v)), {_synced:true});
+    else if((v.updatedAt||0) === (loc.updatedAt||0) && !snap.metadata.hasPendingWrites) loc._synced = true;
+  });
+  if(!snap.metadata.fromCache){
+    for(const id in S[kind]) if(!seen[id] && S[kind][id]._synced) delete S[kind][id];
+    ready[kind] = true; dbState = "ok"; pump();
+  }
+  persist(); paintStatus(); softRender();
+}
+async function connect(){ dbState = "device"; S.del = []; persist(); paintStatus();
+  try{ if(navigator.storage && navigator.storage.persist) await navigator.storage.persist(); }catch(e){} }
+function paintStatus(){
+  const el = document.getElementById("status"); if(!el) return;
+  let n = S.del.length;
+  for(const kind of ["rounds","holes"]) for(const id in S[kind]) if(!S[kind][id]._synced) n++;
+  let t, wait = false;
+  if(dbState==="device"){ el.textContent = "휴대폰에 저장됨"; el.className = "pill"; return; }
+  if(dbState==="ok" && !saveErr) t = n ? "저장 중" : "저장됨";
+  else if(dbState==="connecting") t = "연결 중";
+  else { t = n ? "이 휴대폰에 임시 저장 ("+n+")" : "연결 대기"; wait = true; }
+  el.textContent = t; el.className = "pill" + (wait ? " wait" : "");
+}
+
+/* ---------- 캐디 조언 ---------- */
+function holeHistory(course, n, exceptRid){
+  return roundsList().filter(r=>r.course===course && r.id!==exceptRid && r.holes && r.holes[n]).map(r=>Object.assign({date:r.date}, r.holes[n]));
+}
+function advise(course, n, rid){
+  const h = holeHistory(course, n, rid), k = h.length, par = parOf(course, n), out = [];
+  if(!k) return {k:0, avg:null, list:[{lv:"", h:"첫 기록", t:"이 홀은 아직 기록이 없습니다. 오늘 적은 내용이 다음 라운드의 경고가 됩니다."}]};
+  const cnt = f => h.filter(f).length;
+  const avg = h.reduce((a,e)=>a+e.score,0)/k;
+  const pen = cnt(e=>(e.pen||0)>0 || e.tee==="pen");
+  if(pen) out.push({lv: pen/k>=.5 ? "bad":"warn", h:"벌타 주의", t:`지난 ${k}번 중 ${pen}번 벌타가 나왔습니다. 안전한 클럽으로 페어웨이부터 지키세요.`});
+  const L = cnt(e=>e.tee==="L"), R = cnt(e=>e.tee==="R");
+  if(L>R && L/k>=.5) out.push({lv:"warn", h:"티샷 방향", t:`티샷이 왼쪽으로 ${L}번 갔습니다 (${k}번 중). 오른쪽을 넉넉히 보고 서세요.`});
+  if(R>L && R/k>=.5) out.push({lv:"warn", h:"티샷 방향", t:`티샷이 오른쪽으로 ${R}번 갔습니다 (${k}번 중). 왼쪽을 넉넉히 보고 서세요.`});
+  Object.keys(MISS).forEach(m=>{ const c = cnt(e=>(e.miss||[]).indexOf(m)>=0); if(c && c/k>=1/3) out.push({lv: c/k>=.5 ? "bad":"warn", h:MISS[m], t:MISS_TIP[m](c)}); });
+  const tp = cnt(e=>(e.putts||0)>=3);
+  if(tp && tp/k>=1/3) out.push({lv:"warn", h:"3퍼트", t:`이 그린에서 3퍼트가 ${tp}번 나왔습니다. 첫 퍼팅은 넣으려 하지 말고 거리만 맞추세요.`});
+  if(avg >= par+2) out.push({lv:"bad", h:"어려운 홀", t:`평균 ${f1(avg)}타로 더블보기 이상입니다. 오늘 목표는 보기입니다.`});
+  else if(k>=2 && avg <= par+0.5) out.push({lv:"good", h:"잘 맞는 홀", t:`평균 ${f1(avg)}타로 잘 치는 홀입니다. 평소대로 치세요.`});
+  const memo = h.find(e=>e.memo);
+  if(memo) out.push({lv:"", h:"지난 메모 ("+md(memo.date)+")", t:memo.memo});
+  if(!out.length) out.push({lv:"good", h:"큰 실수 없음", t:"이 홀에서는 되풀이된 실수가 없습니다."});
+  return {k, avg, last:h[0], list:out};
+}
+
+/* ---------- 통계·진단 ---------- */
+function stats(rs){
+  let holes=0,score=0,par=0,pen=0,tp=0,putts=0,dbl=0,fwN=0,fwHit=0,arN=0,arSum=0;
+  rs.forEach(r=>{ for(const n in r.holes){ const e=r.holes[n], p=parOf(r.course,+n);
+    holes++; score+=e.score; par+=p; pen+=e.pen||0; if((e.putts||0)>=3) tp++; putts+=e.putts||0; if(e.score>=p+2) dbl++;
+    if(p>3 && e.tee){ fwN++; if(e.tee==="fw") fwHit++; }
+    if(e.around>0){ arN++; arSum+=e.around; } } });
+  const k = holes ? 18/holes : 0;
+  return {holes, rounds:rs.length, score18:score*k, toPar18:(score-par)*k, pen18:pen*k, tp18:tp*k, putts18:putts*k, dbl18:dbl*k, fw:fwN?fwHit/fwN:null, around:arN?arSum/arN:null};
+}
+function issues(st){
+  const out = [];
+  if(st.pen18>=3) out.push({w:st.pen18*1.5, lv:"bad", h:`벌타 ${f1(st.pen18)}개`, t:"좁은 홀은 드라이버 대신 우드나 하이브리드로 티샷하세요. 연습장에서는 그 클럽으로 티샷 20개."});
+  if(st.tp18>=4) out.push({w:st.tp18, lv:"warn", h:`3퍼트 ${f1(st.tp18)}번`, t:"10~15m 롱퍼팅을 홀 1m 안에 붙이는 연습을 20분 하세요."});
+  if(st.around!=null && st.around>=3) out.push({w:(st.around-2.5)*9, lv:"warn", h:`그린 주변에서 평균 ${f1(st.around)}타`, t:"웨지 하나로 굴리는 어프로치 한 가지만 반복하세요. 20·30야드 거리별로."});
+  if(st.dbl18>=5) out.push({w:st.dbl18*.6, lv:"bad", h:`더블보기 이상 ${f1(st.dbl18)}홀`, t:"트러블이 나면 무조건 페어웨이로 빼고 보기를 목표로 하세요."});
+  if(st.fw!=null && st.fw<.4) out.push({w:2, lv:"warn", h:`페어웨이 안착 ${Math.round(st.fw*100)}%`, t:"티샷은 거리보다 방향입니다. 80% 힘으로 치는 연습을 하세요."});
+  return out.sort((a,b)=>b.w-a.w);
+}
+
+/* ---------- 화면 ---------- */
+const app = document.getElementById("app");
+function softRender(){ const a=document.activeElement; if(a && (a.tagName==="INPUT"||a.tagName==="TEXTAREA")){ needRender = true; return; } render(); }
+function render(){
+  needRender = false;
+  ["home","play","stats","course"].forEach(t=>{ const b=document.getElementById("tab-"+t); if(S.ui.tab===t) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current"); });
+  const t = S.ui.tab;
+  app.innerHTML = t==="play" ? vPlay() : t==="stats" ? vStats() : t==="course" ? vCourse() : (S.ui.view && S.rounds[S.ui.view] ? vRound(S.ui.view) : vHome());
+  if(t==="play"){ const on = app.querySelector(".hchip.on"); if(on && on.scrollIntoView) on.scrollIntoView({block:"nearest", inline:"center"}); }
+  persist();
+}
+function tipsHtml(list){ return '<ul class="tips">'+list.map(x=>`<li class="tip ${x.lv}"><b>${esc(x.h)}</b>${esc(x.t)}</li>`).join("")+'</ul>'; }
+
+function vHome(){
+  const rs = roundsList(), open = rs.find(r=>!r.done);
+  let h = "";
+  if(open){ const t = totals(open);
+    h += `<section class="card"><h2>진행 중인 라운드</h2><p class="sub">${esc(md(open.date))} · ${COURSES[open.course].name} · ${t.k}홀 기록 · ${t.k? t.s+"타 ("+toParText(t.d)+")":"아직 기록 없음"}</p>
+      <button class="btn primary block" data-act="resume" data-v="${open.id}">이어서 기록하기</button></section>`;
+  }
+  h += `<section class="card"><h2>새 라운드 시작</h2>
+    <div class="field"><label for="startDate">날짜</label><input type="date" id="startDate" value="${today()}" style="max-width:200px"></div>
+    <div><div style="font-weight:500;font-size:15px;margin-bottom:6px">치는 티</div>
+      <div class="seg" style="grid-template-columns:repeat(5,minmax(0,1fr))">${TEES.map((t,i)=>`<button data-act="teepick" data-v="${i}" aria-pressed="${teeIdx(null)===i}">${t}</button>`).join("")}</div></div>
+    <div class="row"><button class="btn primary grow" data-act="start" data-v="links">Links 코스</button><button class="btn primary grow" data-act="start" data-v="lake">Lake 코스</button></div>
+    <p class="sub">홀에 서면 그 홀의 메모와 지난 실수 경고가 먼저 나옵니다. 홀이 끝나면 단추 몇 개만 누르세요.</p></section>`;
+  h += `<section class="card"><h2>지난 라운드</h2>`;
+  if(!rs.length) h += `<p class="sub">아직 기록한 라운드가 없습니다. 첫 라운드를 기록하면 여기에 쌓이고, 같은 코스를 다시 칠 때 홀마다 경고가 나옵니다.</p>`;
+  else h += '<div class="list">'+rs.map(r=>{ const t=totals(r);
+    return `<button class="item" data-act="view" data-v="${r.id}"><span class="sco num">${t.k?t.s:"–"}</span><span class="t"><b>${COURSES[r.course].name} · ${esc(md(r.date))}</b><span>${t.k}홀 · ${t.k?toParText(t.d):""}</span></span>${r.done?"":'<span class="tag">진행 중</span>'}</button>`; }).join("")+'</div>';
+  h += `</section>`;
+  h += `<section class="card"><h2>기록 백업</h2><p class="sub">기록은 이 휴대폰 안에만 저장됩니다. 휴대폰을 바꾸거나 인터넷 기록을 지우면 사라지니, 가끔 백업 파일을 받아 두세요.</p><div class="row"><button class="btn grow" data-act="backup">백업 파일 받기</button><label class="btn grow" style="display:flex;align-items:center;justify-content:center" for="restore">백업 불러오기</label><input type="file" id="restore" accept="application/json,.json" hidden></div><p class="sub" id="bkmsg" role="status"></p></section>`;
+  return h;
+}
+
+function vPlay(){
+  const r = S.rounds[S.ui.rid];
+  if(!r) return `<section class="card"><h2>진행 중인 라운드가 없습니다</h2><p class="sub">홈에서 코스를 골라 새 라운드를 시작하세요.</p><button class="btn primary block" data-act="tab" data-v="home">홈으로</button></section>`;
+  const n = S.ui.hole, c = r.course, par = parOf(c,n), e = r.holes[n], t = totals(r);
+  const cur = e || {score:par, tee:"", pen:0, putts:2, around:0, miss:[], memo:""};
+  const ad = advise(c, n, r.id), hcp = COURSES[c].hcp, note = noteOf(c,n);
+  let strip = "";
+  for(let i=1;i<=18;i++){ const x=r.holes[i]; strip += `<button class="hchip ${i===n?"on":""} ${x?diffClass(x.score-parOf(c,i)):""}" data-act="hole" data-v="${i}" aria-label="${i}번 홀"><small>${i}</small><b>${x?x.score:"·"}</b></button>`; }
+  const d = cur.score - par;
+  let h = `<p class="sub" style="margin:0"><b>${COURSES[c].name}</b> · ${esc(md(r.date))} · ${t.k?`${t.k}홀 ${t.s}타 (${toParText(t.d)})`:"기록 시작 전"}</p>
+  <div class="strip" role="tablist" aria-label="홀 고르기">${strip}</div>
+  <section class="card">
+    <div class="holehead"><span class="big">${n}번 홀</span><span class="meta">Par ${par} · ${yardOf(c,n,teeIdx(r))}야드${hcp?` · HCP ${hcp[n-1]}`:""}</span></div>
+    ${ad.k?`<p class="sub">내 기록: ${ad.k}번 평균 <b class="num" style="font-size:17px;color:var(--ink)">${f1(ad.avg)}</b>타 · 지난번 ${ad.last.score}타 (${esc(md(ad.last.date))})</p>`:""}
+    <div class="note"><b style="font-size:12px;color:var(--muted);display:block">코스 안내</b>${esc(COURSES[c].tips[n-1])}</div>
+    ${note?`<div class="note"><b style="font-size:12px;color:var(--muted);display:block">내 메모</b>${esc(note)}</div>`:""}
+    ${tipsHtml(ad.list)}
+  </section>
+  <section class="card">
+    <h2>${n}번 홀 기록${e?"":' <span class="sub" style="font-weight:400">(아직 저장 전)</span>'}</h2>
+    <div class="field"><span class="lab">타수<span class="hint scorelab" style="text-align:left;color:var(--${d<=0?"good":d===1?"warn":"bad"})">${scoreName(d)}</span></span>
+      <div class="step big"><button data-act="inc" data-f="score" data-d="-1" aria-label="타수 줄이기">−</button><output>${cur.score}</output><button data-act="inc" data-f="score" data-d="1" aria-label="타수 늘리기">+</button></div></div>
+    <hr>
+    <div><div class="lab" style="font-weight:500;font-size:15px;margin-bottom:6px">티샷</div>
+      <div class="seg">
+        <button data-act="tee" data-v="fw" aria-pressed="${cur.tee==="fw"}">${par===3?"온그린":"페어웨이"}</button>
+        <button data-act="tee" data-v="L" aria-pressed="${cur.tee==="L"}">왼쪽</button>
+        <button data-act="tee" data-v="R" aria-pressed="${cur.tee==="R"}">오른쪽</button>
+        <button class="penb" data-act="tee" data-v="pen" aria-pressed="${cur.tee==="pen"}">벌타</button>
+      </div></div>
+    <div class="field"><span class="lab">벌타<span class="hint">OB·해저드 합계</span></span>
+      <div class="step"><button data-act="inc" data-f="pen" data-d="-1" aria-label="벌타 줄이기">−</button><output>${cur.pen||0}</output><button data-act="inc" data-f="pen" data-d="1" aria-label="벌타 늘리기">+</button></div></div>
+    <div class="field"><span class="lab">퍼팅</span>
+      <div class="step"><button data-act="inc" data-f="putts" data-d="-1" aria-label="퍼팅 줄이기">−</button><output>${cur.putts||0}</output><button data-act="inc" data-f="putts" data-d="1" aria-label="퍼팅 늘리기">+</button></div></div>
+    <div class="field"><span class="lab">그린 주변 타수<span class="hint">30야드 안에서 홀아웃까지 · 0은 기록 안 함</span></span>
+      <div class="step"><button data-act="inc" data-f="around" data-d="-1" aria-label="그린 주변 타수 줄이기">−</button><output>${cur.around||0}</output><button data-act="inc" data-f="around" data-d="1" aria-label="그린 주변 타수 늘리기">+</button></div></div>
+    <hr>
+    <div><div class="lab" style="font-weight:500;font-size:15px;margin-bottom:6px">실수 (해당하는 것만)</div>
+      <div class="chips">${Object.keys(MISS).map(m=>`<button data-act="miss" data-v="${m}" aria-pressed="${(cur.miss||[]).indexOf(m)>=0}">${MISS[m]}</button>`).join("")}</div></div>
+    <div><label for="memo" style="font-weight:500;font-size:15px;display:block;margin-bottom:6px">한 줄 메모 (다음에 이 홀에서 보입니다)</label>
+      <input type="text" id="memo" maxlength="120" value="${esc(cur.memo||"")}" placeholder="예: 세컨샷은 그린 왼쪽이 안전" autocomplete="off"></div>
+    <div class="row">
+      <button class="btn" data-act="prev" ${n===1?"disabled":""}>이전 홀</button>
+      <button class="btn primary grow" data-act="next">${n===18?"저장":"저장하고 다음 홀"}</button>
+    </div>
+  </section>
+  <button class="btn block" data-act="finish">라운드 끝내기 (${t.k}홀 기록됨)</button>`;
+  return h;
+}
+
+function scorecard(r){
+  const half = from => { let hd="",pr="",sc="",ps=0,ss=0,any=false;
+    for(let i=from;i<from+9;i++){ const p=parOf(r.course,i), e=r.holes[i]; ps+=p; hd+=`<th>${i}</th>`; pr+=`<td>${p}</td>`;
+      if(e){ ss+=e.score; any=true; sc+=`<td class="${diffClass(e.score-p)}">${e.score}</td>`; } else sc+="<td>·</td>"; }
+    return `<table><tr><th class="rowlab">홀</th>${hd}<th>계</th></tr><tr><td class="rowlab">파</td>${pr}<td>${ps}</td></tr><tr><td class="rowlab">타수</td>${sc}<td><b>${any?ss:"·"}</b></td></tr></table>`; };
+  return `<div class="sc">${half(1)}</div><div class="sc">${half(10)}</div>`;
+}
+function tilesHtml(st, per18){
+  const lab = per18 ? " (18홀 기준)" : "";
+  return `<div class="tiles">
+    <div class="tile ${st.pen18>=3?"bad":""}"><span>벌타</span><b>${f1(st.pen18)}</b></div>
+    <div class="tile ${st.tp18>=4?"warn":""}"><span>3퍼트</span><b>${f1(st.tp18)}</b></div>
+    <div class="tile"><span>퍼팅 수</span><b>${f1(st.putts18)}</b></div>
+    <div class="tile ${st.dbl18>=5?"bad":""}"><span>더블보기 이상</span><b>${f1(st.dbl18)}</b></div>
+    <div class="tile"><span>페어웨이 안착</span><b>${st.fw==null?"–":Math.round(st.fw*100)+"%"}</b></div>
+    <div class="tile ${st.around!=null&&st.around>=3?"warn":""}"><span>그린 주변 평균</span><b>${st.around==null?"–":f1(st.around)}</b></div>
+  </div><p class="sub">${per18?"기록한 홀 수가 달라도 비교되도록 18홀로 맞춘 숫자입니다.":""}${lab?"":""}</p>`;
+}
+function rxHtml(is){
+  if(!is.length) return `<p class="sub">큰 약점 신호가 없습니다. 지금처럼 치시면 됩니다.</p>`;
+  return '<div class="rx">'+is.slice(0,3).map((x,i)=>`<div class="rxi ${x.lv}"><b>${i+1}. ${esc(x.h)}</b><span>${esc(x.t)}</span></div>`).join("")+'</div>';
+}
+function vRound(id){
+  const r = Object.assign({id}, S.rounds[id]), t = totals(r), st = stats([r]);
+  return `<button class="btn small" data-act="back" style="align-self:flex-start">← 목록으로</button>
+  <section class="card"><h2>${COURSES[r.course].name} · ${esc(md(r.date))}</h2>
+    <div class="holehead"><span class="big num">${t.k?t.s:"–"}</span><span class="meta">${t.k?toParText(t.d)+" · "+t.k+"홀":"기록 없음"}</span></div>
+    ${scorecard(r)}</section>
+  ${t.k?`<section class="card"><h2>이 라운드의 숫자</h2>${tilesHtml(st, t.k!==18)}</section>
+  <section class="card"><h2>이 라운드에서 먼저 고칠 것</h2>${rxHtml(issues(st))}</section>`:""}
+  <div class="row"><button class="btn grow" data-act="resume" data-v="${id}">이어서 기록·고치기</button><button class="btn danger" data-act="askdel" data-v="${id}">삭제</button></div>`;
+}
+
+function chart(rs){
+  const pts = rs.slice(0,10).reverse().map(r=>{ const t=totals(r); return {v:t.s*18/t.k, lab:md(r.date)}; });
+  if(pts.length<2) return `<p class="sub">라운드가 2번 이상 쌓이면 점수 추세 그래프가 나옵니다.</p>`;
+  const W=320,H=150,px=26,top=26,bot=26, vs=pts.map(p=>p.v), lo=Math.min.apply(null,vs)-2, hi=Math.max.apply(null,vs)+2;
+  const x=i=>px+(W-2*px)*i/(pts.length-1), y=v=>top+(H-top-bot)*(hi-v)/(hi-lo);
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="라운드별 점수 추세" style="width:100%;height:auto"><line x1="${px}" y1="${H-bot}" x2="${W-px}" y2="${H-bot}"/>`;
+  s += `<polyline points="${pts.map((p,i)=>x(i).toFixed(1)+","+y(p.v).toFixed(1)).join(" ")}"/>`;
+  pts.forEach((p,i)=>{ s += `<circle class="${i===pts.length-1?"last":""}" cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="4.5"/><text class="v" x="${x(i).toFixed(1)}" y="${(y(p.v)-10).toFixed(1)}" text-anchor="middle">${Math.round(p.v)}</text><text x="${x(i).toFixed(1)}" y="${H-8}" text-anchor="middle">${esc(p.lab)}</text>`; });
+  return s+"</svg>";
+}
+function hardHoles(c){
+  const rows = [];
+  for(let n=1;n<=18;n++){ const h=holeHistory(c,n,null); if(h.length>=2){ const avg=h.reduce((a,e)=>a+e.score,0)/h.length; rows.push({n, k:h.length, over:avg-parOf(c,n), avg}); } }
+  return rows.sort((a,b)=>b.over-a.over).slice(0,3);
+}
+function vStats(){
+  const rs = roundsList().filter(r=>holeCount(r)>=9), rec = rs.slice(0,5);
+  if(!rs.length) return `<section class="card"><h2>약점 진단</h2><p class="sub">9홀 이상 기록한 라운드가 있어야 진단이 나옵니다. 5라운드가 쌓이면 가장 정확합니다.</p>
+    <p class="sub">보는 숫자: 벌타, 3퍼트, 퍼팅 수, 더블보기 이상, 페어웨이 안착, 그린 주변 타수.</p></section>`;
+  const st = stats(rec);
+  let h = `<section class="card"><h2>먼저 고칠 것</h2><p class="sub">최근 ${rec.length}라운드 기준${rec.length<5?" · 5라운드가 쌓이면 더 정확합니다":""}</p>${rxHtml(issues(st))}</section>
+  <section class="card"><h2>최근 ${rec.length}라운드 평균</h2>
+    <div class="holehead"><span class="big num">${f1(st.score18)}</span><span class="meta">타 · ${toParText(Math.round(st.toPar18))}</span></div>${tilesHtml(st,true)}</section>
+  <section class="card"><h2>점수 추세</h2>${chart(rs)}</section>`;
+  ["links","lake"].forEach(c=>{ const hh = hardHoles(c); if(hh.length) h += `<section class="card"><h2>${COURSES[c].name}에서 타수를 가장 많이 잃는 홀</h2><div class="list">${hh.map(x=>`<div class="item"><span class="sco num">${x.n}번</span><span class="t"><b>평균 ${f1(x.avg)}타 (파 ${parOf(c,x.n)})</b><span>${x.k}번 기록 · 파보다 +${f1(x.over)}</span></span></div>`).join("")}</div></section>`; });
+  return h;
+}
+
+function vCourse(){
+  const c = S.ui.course, C = COURSES[c];
+  let h = `<div class="row"><button class="btn grow ${c==="links"?"primary":""}" data-act="course" data-v="links">Links</button><button class="btn grow ${c==="lake"?"primary":""}" data-act="course" data-v="lake">Lake</button></div>
+  <section class="card"><h2>${C.name} 코스 홀 메모</h2><p class="sub">${esc(C.src)}</p><p class="sub">거리는 ${TEES[teeIdx(null)]} 티 기준입니다 (티는 홈에서 바꿉니다). 내 공략을 적어 두면 플레이 화면에서 그 홀에 설 때 코스 안내와 함께 보입니다. 예: 티샷은 3번 우드.</p><div>`;
+  for(let n=1;n<=18;n++){ const p=parOf(c,n), id=c+"-"+n;
+    h += `<div class="crow"><div class="field"><b class="num" style="font-size:22px">${n}번 홀${C.hcp?` <span class="sub" style="font-family:var(--body)">HCP ${C.hcp[n-1]}</span>`:""}</b>
+      <div class="pars" role="group" aria-label="${n}번 홀 파">${[3,4,5].map(v=>`<button data-act="par" data-id="${id}" data-v="${v}" aria-pressed="${p===v}">${v}</button>`).join("")}</div></div>
+      <p class="sub">${yardOf(c,n,teeIdx(null))}야드 · ${esc(C.tips[n-1])}</p>
+      <textarea id="note-${id}" data-note="${id}" maxlength="400" placeholder="내 공략·주의할 점" aria-label="${n}번 홀 메모">${esc(noteOf(c,n))}</textarea></div>`; }
+  return h+"</div></section>";
+}
+
+/* ---------- 동작 ---------- */
+function holeDoc(id){ if(!S.holes[id]){ const p=id.split("-"); S.holes[id] = {course:p[0], hole:+p[1], par:COURSES[p[0]].pars[+p[1]-1], note:""}; } return S.holes[id]; }
+function entry(){ const r=S.rounds[S.ui.rid], n=S.ui.hole; if(!r.holes[n]) r.holes[n] = {score:parOf(r.course,n), tee:"", pen:0, putts:2, around:0, miss:[], memo:""}; return r.holes[n]; }
+const LIM = {score:[1,15], pen:[0,6], putts:[0,9], around:[0,9]};
+function showDlg(html){ document.getElementById("dlg").innerHTML = `<div class="dim" role="dialog" aria-modal="true"><div class="card">${html}</div></div>`; }
+function hideDlg(){ document.getElementById("dlg").innerHTML = ""; }
+
+document.addEventListener("click", ev=>{
+  const b = ev.target.closest("[data-act]"); if(!b) return;
+  const a = b.dataset.act, v = b.dataset.v, r = S.rounds[S.ui.rid];
+  if(a==="tab"){ S.ui.tab = v; if(v==="home") S.ui.view = null; if(v==="play" && !S.rounds[S.ui.rid]){ const o=roundsList().find(x=>!x.done); if(o){ S.ui.rid=o.id; } } }
+  else if(a==="start"){ const d=document.getElementById("startDate"); const id="r"+Date.now().toString(36);
+    S.rounds[id] = {date:(d&&d.value)||today(), course:v, tee:teeIdx(null), holes:{}, done:false}; S.ui.rid=id; S.ui.hole=1; S.ui.tab="play"; S.ui.course=v; touchRound(S.rounds[id]); }
+  else if(a==="resume"){ const x=S.rounds[v]; if(x){ if(x.done){ x.done=false; touchRound(x); } S.ui.rid=v; S.ui.tab="play"; S.ui.view=null;
+      let n=1; while(n<18 && x.holes[n]) n++; S.ui.hole = x.holes[n] ? 1 : n; } }
+  else if(a==="teepick"){ S.ui.tee = +v; }
+  else if(a==="backup"){ const blob = new Blob([JSON.stringify({app:"golfcaddie", v:1, rounds:S.rounds, holes:S.holes})], {type:"application/json"}); const u = URL.createObjectURL(blob), l = document.createElement("a"); l.href = u; l.download = "골프캐디_백업_"+today()+".json"; document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(u), 5000); return; }
+  else if(a==="view"){ S.ui.view = v; }
+  else if(a==="back"){ S.ui.view = null; }
+  else if(a==="hole"){ S.ui.hole = +v; }
+  else if(a==="prev"){ if(S.ui.hole>1) S.ui.hole--; }
+  else if(a==="next"){ if(r){ entry(); touchRound(r); if(S.ui.hole<18) S.ui.hole++; window.scrollTo(0,0); } }
+  else if(a==="inc" && r){ const e=entry(), f=b.dataset.f, nv=(e[f]||0)+(+b.dataset.d); e[f] = Math.max(LIM[f][0], Math.min(LIM[f][1], nv)); touchRound(r); }
+  else if(a==="tee" && r){ const e=entry(); e.tee = e.tee===v ? "" : v; if(e.tee==="pen" && !e.pen) e.pen = 1; touchRound(r); }
+  else if(a==="miss" && r){ const e=entry(); e.miss = e.miss||[]; const i=e.miss.indexOf(v); if(i>=0) e.miss.splice(i,1); else e.miss.push(v); touchRound(r); }
+  else if(a==="finish" && r){ r.done = true; touchRound(r); S.ui.view = S.ui.rid; S.ui.tab = "home"; window.scrollTo(0,0); }
+  else if(a==="course"){ S.ui.course = v; }
+  else if(a==="par"){ const id=b.dataset.id; holeDoc(id).par = +v; touchHole(id); }
+  else if(a==="askdel"){ const x=S.rounds[v]; showDlg(`<h2>이 라운드를 지울까요?</h2><p class="sub">${COURSES[x.course].name} · ${esc(md(x.date))} 기록이 모두 지워지고 되돌릴 수 없습니다.</p><div class="row"><button class="btn grow" data-act="nodel">남겨 두기</button><button class="btn danger grow" data-act="del" data-v="${v}">지우기</button></div>`); return; }
+  else if(a==="nodel"){ hideDlg(); return; }
+  else if(a==="del"){ delete S.rounds[v]; S.del.push("rounds/"+v); if(S.ui.rid===v) S.ui.rid=null; S.ui.view=null; hideDlg(); persist(); schedulePump(); paintStatus(); }
+  render();
+});
+document.addEventListener("input", ev=>{
+  const el = ev.target;
+  if(el.id==="memo"){ const r=S.rounds[S.ui.rid]; if(r){ entry().memo = el.value; touchRound(r); } }
+  else if(el.dataset && el.dataset.note){ const id=el.dataset.note; holeDoc(id).note = el.value; touchHole(id); }
+});
+document.addEventListener("focusout", ()=>{ if(needRender) setTimeout(()=>{ const a=document.activeElement; if(needRender && !(a && (a.tagName==="INPUT"||a.tagName==="TEXTAREA"))) render(); }, 50); });
+
+document.addEventListener("change", ev=>{ const el = ev.target; if(el.id!=="restore" || !el.files || !el.files[0]) return;
+  const rd = new FileReader();
+  rd.onload = ()=>{ let msg; try{ const o = JSON.parse(rd.result); if(!o || o.app!=="golfcaddie" || !o.rounds) throw 0; let k = 0;
+      for(const kind of ["rounds","holes"]) for(const id in (o[kind]||{})){ const v = o[kind][id], loc = S[kind][id]; if(!loc || (v.updatedAt||0) > (loc.updatedAt||0)){ S[kind][id] = v; k++; } }
+      persist(); render(); msg = "백업에서 "+k+"건을 불러왔습니다."; }catch(e){ msg = "이 파일은 골프 캐디 백업 파일이 아닙니다."; }
+    const m = document.getElementById("bkmsg"); if(m) m.textContent = msg; };
+  rd.readAsText(el.files[0]); });
+function start(d){ if(d && d.ui) S.ui = Object.assign(S.ui, d.ui); render(); paintStatus(); connect(); }
+const hot = window.claude && window.claude.hot;
+if(hot && hot.snapshot) hot.snapshot(()=>({ui:S.ui}));
+if(hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>

@@ -398,10 +398,11 @@ function holeMapSvg(c, n){ const G = GEO[c] && GEO[c][n-1], H = ELEV[c] && ELEV[
     if(me[0]>x0 && me[0]<x1 && me[1]>y0 && me[1]<y1) s += `<circle cx="${f1x(me[0])}" cy="${f1x(me[1])}" r="${f1x(W*0.028)}" fill="#e53935" stroke="#fff" stroke-width="${f1x(W*0.009)}"/>`; }
   return s + "</svg>"; }
 function mapHtml(){ const r = S.rounds[S.ui.rid]; if(!r) return ""; const c = r.course, n = S.ui.hole;
-  let h = `<div class="row"><button class="btn grow ${S.ui.map?"primary":""}" data-act="maptog">${S.ui.map?"홀 지도 닫기":"홀 지도"}</button><button class="btn grow ${S.ui.pic?"primary":""}" data-act="pictog">${S.ui.pic?"공식 홀 그림 닫기":"공식 홀 그림"}</button></div>`;
+  let h = "";
   h += `<div id="mapsvg">${S.ui.map ? holeMapSvg(c,n) : ""}</div>`;
   if(S.ui.map) h += `<p class="sub" style="font-size:11px">아래가 티, 위가 그린 · 흰 숫자는 그린 중앙까지 야드 · 빨간 큰 점이 지금 위치 · 지도 자료 © OpenStreetMap 기여자 (지도에 없는 벙커·물은 안 나옵니다)</p>`;
-  if(S.ui.pic) h += `<img src="https://www.rtjgolf.com/grandnational/tour-2013/c${c==="lake"?1:2}h${n}.png" alt="${n}번 홀 공식 그림" style="display:block;max-width:100%;max-height:70vh;margin:8px auto;background:#fff;border-radius:10px;padding:6px" onerror="this.outerHTML='<p class=sub>그림을 불러오지 못했습니다. 인터넷을 확인해 주세요.</p>'"><p class="sub" style="font-size:11px">그림 출처: rtjgolf.com · 처음 볼 때 인터넷이 필요합니다</p>`;
+  if(S.ui.map) h += `<div class="row"><button class="btn small" data-act="pictog">${S.ui.pic?"공식 홀 그림 닫기":"공식 홀 그림 보기"}</button></div>`;
+  if(S.ui.map && S.ui.pic) h += `<img src="https://www.rtjgolf.com/grandnational/tour-2013/c${c==="lake"?1:2}h${n}.png" alt="${n}번 홀 공식 그림" style="display:block;max-width:100%;max-height:70vh;margin:8px auto;background:#fff;border-radius:10px;padding:6px" onerror="this.outerHTML='<p class=sub>그림을 불러오지 못했습니다. 인터넷을 확인해 주세요.</p>'"><p class="sub" style="font-size:11px">그림 출처: rtjgolf.com · 처음 볼 때 인터넷이 필요합니다</p>`;
   return h; }
 
 /* ---------- 거리 (GPS) · 음성 ---------- */
@@ -452,8 +453,8 @@ function gpsHtml(){ const r = S.rounds[S.ui.rid]; if(!r) return "";
   if(S.ui.gps && !gps.on && !gps.auto){ gps.auto = true; gpsStart(); }
   if(gps.on && gps.id==null && !document.hidden) gpsWatch();
   const say = `<button class="btn grow" data-act="speak">안내 듣기</button>`, m = gps.msg ? `<p class="sub">${esc(gps.msg)}</p>` : "";
-  if(!gps.on) return `<div class="row"><button class="btn grow" data-act="gps">그린까지 거리 재기</button>${say}</div>${m}`;
-  const off = `<div class="row">${say}<button class="btn" data-act="gps">거리 끄기</button></div>${m}`;
+  if(!gps.on) return m;
+  const off = m;
   if(gps.err) return `<p class="sub">${esc(gps.err)}</p>${off}`;
   const d = greenDist(r.course, S.ui.hole);
   if(!d) return `<p class="sub">위치를 잡는 중입니다…</p>${off}`;
@@ -589,8 +590,8 @@ function listen(){ if(ai.busy) return;
   try{ rec.start(); }catch(e){ ai.listening = false; ai.err = "말 듣기를 시작하지 못했습니다. 아래 칸에 글로 써 주세요."; paintAsk(); } }
 function askHtml(){ const r = S.rounds[S.ui.rid]; if(!r) return "";
   const id = S.ui.rid+"-"+S.ui.hole; if(ai.hole!==id){ ai.hole = id; ai.q = ""; ai.a = ""; ai.err = ""; ai.prev = ""; }
-  let h = `<div class="row"><button class="btn primary grow" data-act="ask">${ai.listening?"듣는 중… (다시 누르면 멈춤)":ai.busy?"캐디가 생각하는 중…":"캐디에게 묻기 (말하기)"}</button><button class="btn" data-act="askq" data-v="여기서 어떻게 치는 게 좋을까요?">어떻게 칠까?</button></div>
-    <div class="row" style="margin-top:6px"><button class="btn grow" data-act="askq" data-v="이 홀 티샷 전에 브리핑해 주세요. 어디를 보고 무엇으로 칠지, 꼭 피할 것 하나, 그리고 지금 제 흐름에 맞는 마음가짐 한마디를 알려 주세요.">홀 브리핑</button><button class="btn grow" data-act="askq" data-v="방금 실수해서 마음이 흔들립니다. 오늘 흐름을 보고, 다음 샷 전에 마음을 잡을 수 있게 짧게 말해 주세요.">멘탈 잡아 줘</button></div>
+  let h = !S.ui.askopen ? (ai.listening||ai.busy ? `<p class="sub">${ai.listening?"듣는 중…":"캐디가 생각하는 중…"}</p>` : "") : `<div class="row"><button class="btn primary grow" data-act="ask">${ai.listening?"듣는 중… (다시 누르면 멈춤)":ai.busy?"캐디가 생각하는 중…":"말로 묻기"}</button></div>
+    <div class="row" style="margin-top:6px"><button class="btn small grow" data-act="askq" data-v="여기서 어떻게 치는 게 좋을까요?">어떻게 칠까?</button><button class="btn small grow" data-act="askq" data-v="이 홀 티샷 전에 브리핑해 주세요. 어디를 보고 무엇으로 칠지, 꼭 피할 것 하나, 그리고 지금 제 흐름에 맞는 마음가짐 한마디를 알려 주세요.">홀 브리핑</button><button class="btn small grow" data-act="askq" data-v="방금 실수해서 마음이 흔들립니다. 오늘 흐름을 보고, 다음 샷 전에 마음을 잡을 수 있게 짧게 말해 주세요.">멘탈</button></div>
     <div class="row" style="margin-top:6px"><input type="text" id="askq" maxlength="200" placeholder="글로 묻기 · 예: 앞바람인데 몇 번?" autocomplete="off" style="flex:1;min-width:0"><button class="btn" data-act="asksend">보내기</button></div>`;
   if(ai.q) h += `<p class="sub">질문: ${esc(ai.q)}</p>`;
   if(ai.a) h += `<div class="note"><b style="font-size:12px;color:var(--muted);display:block">캐디</b>${esc(ai.a)}</div><div class="row"><button class="btn small" data-act="asksay">다시 듣기</button></div>`;
@@ -699,6 +700,7 @@ function vPlay(){
   <div class="strip" role="tablist" aria-label="홀 고르기">${strip}</div>
   <section class="card">
     <div class="holehead"><span class="big">${n}번 홀</span><span class="meta">Par ${par} · ${yardOf(c,n,teeIdx(r))}야드${hcp?` · HCP ${hcp[n-1]}`:""}</span></div>
+    <div class="row" style="margin:8px 0;gap:6px"><button class="btn grow ${gps.on?"primary":""}" data-act="gps" style="padding-left:4px;padding-right:4px">거리</button><button class="btn grow ${S.ui.map?"primary":""}" data-act="maptog" style="padding-left:4px;padding-right:4px">지도</button><button class="btn grow" data-act="speak" style="padding-left:4px;padding-right:4px">듣기</button><button class="btn grow ${S.ui.askopen?"primary":""}" data-act="asktog" style="padding-left:4px;padding-right:4px">캐디</button></div>
     <div id="gpsbox" style="margin:8px 0">${gpsHtml()}</div>
     <div id="mapbox" style="margin:8px 0">${mapHtml()}</div>
     <div id="askbox" style="margin:8px 0">${askHtml()}</div>
@@ -855,6 +857,7 @@ document.addEventListener("click", ev=>{
   else if(a==="keydel"){ try{ localStorage.removeItem(AIKEY); }catch(e){} ai.keymsg = "열쇠를 지웠습니다."; }
   else if(a==="autosay"){ S.ui.autosay = !S.ui.autosay; if(!S.ui.autosay && window.speechSynthesis) window.speechSynthesis.cancel(); }
   else if(a==="maptog"){ S.ui.map = !S.ui.map; }
+  else if(a==="asktog"){ S.ui.askopen = !S.ui.askopen; }
   else if(a==="pictog"){ S.ui.pic = !S.ui.pic; }
   else if(a==="gps"){ if(gps.on) gpsStop(); else gpsStart(); S.ui.gps = gps.on; }
   else if(a==="speak"){ speakHole(); return; }

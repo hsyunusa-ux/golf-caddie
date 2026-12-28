@@ -95,7 +95,7 @@ header.top h1{font-size:19px;margin:0;font-weight:700;letter-spacing:-.01em}
 .seg button.penb[aria-pressed="true"]{background:var(--bad);border-color:var(--bad);color:#fff}
 .seg.rel button{font-family:var(--display);font-size:24px;font-weight:600;min-height:54px}
 .chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-input[type=text],input[type=date],textarea{width:100%;min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:10px 12px}
+input[type=text],input[type=date],input[type=number],input[type=password],textarea{width:100%;min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:10px 12px}
 textarea{min-height:64px;resize:vertical}
 hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
 /* 타일·표 */
@@ -144,6 +144,7 @@ nav.tabs button[aria-current="page"]{color:var(--accent);border-top-color:var(--
 .dim .card{max-width:360px;width:100%}
 @media (max-width:360px){.seg{grid-template-columns:repeat(2,minmax(0,1fr))}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (prefers-reduced-motion:no-preference){.btn,.seg button,.chips button{transition:background .12s}}
+.clubgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.clubgrid label{display:flex;align-items:center;gap:8px;font-size:14px;min-width:0}.clubgrid span{flex:1;min-width:0}.clubgrid input{width:78px;min-height:42px;padding:6px 8px}
 </style>
 </head>
 <body>
@@ -395,6 +396,65 @@ function speakHole(){ const r = S.rounds[S.ui.rid]; if(!r) return;
   if(ad.k) ad.list.forEach(x=>{ t += x.h+". "+x.t+" "; });
   const u = new SpeechSynthesisUtterance(t); u.lang = "ko-KR"; u.rate = 1; gps.msg = ""; ss.speak(u); }
 
+/* ---------- 캐디에게 묻기 (AI) ---------- */
+const AIKEY = "golfcaddie.aikey";
+const CLUBS = [["D","드라이버"],["3W","3번 우드"],["5W","5번 우드"],["HY","하이브리드"],["4I","4번 아이언"],["5I","5번 아이언"],["6I","6번 아이언"],["7I","7번 아이언"],["8I","8번 아이언"],["9I","9번 아이언"],["PW","피칭"],["AW","어프로치(A·G)"],["SW","샌드"],["LW","로브"]];
+const AI_SYS = "당신은 골프 캐디입니다. 골퍼는 왼손잡이 아마추어입니다. 왼손잡이 기준으로 말하세요: 슬라이스는 왼쪽으로, 훅은 오른쪽으로 휩니다. 답은 음성으로 읽어 주므로 한국어 존댓말로 2~4문장, 짧고 분명하게, 기호·목록·마크다운 없이 쓰세요. 거리는 야드로 말하세요. 먼저 결론(클럽 또는 겨냥할 곳)을 말하고 이유를 한 가지만 덧붙이세요. 주어진 자료에 없는 코스 사실은 지어내지 마세요. 깃발 위치, 바람, 공이 놓인 상태는 골퍼가 말해 준 것만 압니다. 꼭 필요한 정보가 없으면 한 가지만 되물으세요. 무리한 공략보다 큰 실수를 피하는 안전한 선택을 우선하세요.";
+const ai = {busy:false, listening:false, q:"", a:"", err:"", hole:"", prev:"", keymsg:"", rec:null};
+const aiKey = () => { try{ return localStorage.getItem(AIKEY) || ""; }catch(e){ return ""; } };
+function aiContext(r){ const c = r.course, k = S.ui.hole, par = parOf(c,k), d = greenDist(c,k), ad = advise(c,k,r.id), note = noteOf(c,k), t = totals(r), L = [];
+  L.push("코스: RTJ Grand National "+COURSES[c].name+" "+k+"번 홀, 파 "+par+", "+TEES[teeIdx(r)]+" 티 기준 "+yardOf(c,k,teeIdx(r))+"야드");
+  if(d && d.mid<=1500){ L.push("지금 위치(GPS, 오차 약 "+d.acc+"야드): 그린 중앙까지 "+d.mid+"야드, 그린 앞 "+d.front+"야드, 그린 뒤 "+d.back+"야드");
+    const bl = bunkerList(c,k); if(bl.length) L.push("앞쪽 벙커(닿는 거리~넘기는 거리, 야드): "+bl.map(x=>x.name+" "+x.near+"~"+x.far).join(", ")); }
+  else L.push("지금 위치: 모름(GPS 꺼짐 또는 코스 밖). 남은 거리가 필요하면 골퍼에게 물어볼 것");
+  L.push("코스 안내: "+COURSES[c].tips[k-1]); if(note) L.push("골퍼가 적어 둔 홀 메모: "+note);
+  L.push(ad.k ? "이 홀 지난 기록: "+ad.k+"번, 평균 "+f1(ad.avg)+"타. "+ad.list.map(x=>x.h+": "+x.t).join(" / ") : "이 홀 지난 기록: 없음");
+  const cl = CLUBS.filter(x=>S.clubs && S.clubs[x[0]]).map(x=>x[1]+" "+S.clubs[x[0]]);
+  L.push(cl.length ? "골퍼의 클럽별 평소 거리(야드): "+cl.join(", ") : "클럽별 거리: 입력 안 됨. 클럽 이름 대신 보내야 할 거리로 답할 것");
+  if(t.k) L.push("오늘 지금까지: "+t.k+"홀 "+toParText(t.d));
+  if(ai.prev) L.push("이 홀에서 방금 나눈 대화: "+ai.prev);
+  return L.join("\n"); }
+function sayText(t){ const ss = window.speechSynthesis; if(!ss || typeof SpeechSynthesisUtterance==="undefined" || !t) return; ss.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = "ko-KR"; ss.speak(u); }
+async function askCaddie(q){ const r = S.rounds[S.ui.rid]; if(!r || ai.busy) return; q = (q||"").trim(); if(!q) return;
+  const key = aiKey(); ai.q = q; ai.a = ""; ai.err = "";
+  if(!key){ ai.err = "AI 열쇠가 없습니다. 홈 화면 아래 '캐디 설정'에서 먼저 넣어 주세요."; paintAsk(); return; }
+  ai.busy = true; paintAsk();
+  const ctl = typeof AbortController!=="undefined" ? new AbortController() : null, tm = setTimeout(()=>{ if(ctl) ctl.abort(); }, 45000);
+  try{
+    const res = await fetch("https://api.anthropic.com/v1/messages", {method:"POST", signal: ctl ? ctl.signal : undefined,
+      headers:{"content-type":"application/json", "x-api-key":key, "anthropic-version":"2026-10-21", "anthropic-beta":"server-side-fallback-2026-07-01", "anthropic-dangerous-direct-browser-access":"true"},
+      body: JSON.stringify({model:"claude-opus-5-6", max_tokens:4000, system:AI_SYS, output_config:{effort:"low"}, fallbacks:"default",
+        messages:[{role:"user", content:"[지금 상황]\n"+aiContext(r)+"\n\n[골퍼의 질문]\n"+q}]})});
+    let j = null; try{ j = await res.json(); }catch(e){}
+    if(!res.ok){ const m = (j && j.error && j.error.message) || "";
+      ai.err = res.status===401 ? "AI 열쇠가 맞지 않습니다. 캐디 설정에서 다시 넣어 주세요." : res.status===429 ? "요청이 많아 잠시 막혔습니다. 조금 뒤에 다시 눌러 주세요." : /credit/i.test(m) ? "AI 이용 잔액이 부족합니다. Claude Console에서 충전해 주세요." : "AI가 답하지 못했습니다 ("+res.status+"). "+m.slice(0,160); }
+    else if(!j || j.stop_reason==="refusal") ai.err = "AI가 이 질문에는 답하지 않았습니다. 다르게 물어봐 주세요.";
+    else { const a = (j.content||[]).filter(b=>b.type==="text").map(b=>b.text).join(" ").trim();
+      if(!a) ai.err = "AI 답이 비어 있습니다. 다시 눌러 주세요."; else { ai.a = a; ai.prev = "골퍼: "+q+" / 캐디: "+a; sayText(a); } }
+  }catch(e){ ai.err = e && e.name==="AbortError" ? "답이 너무 늦습니다. 인터넷 신호를 확인해 주세요." : "AI에 연결하지 못했습니다. 인터넷을 확인해 주세요."; }
+  clearTimeout(tm); ai.busy = false; paintAsk(); }
+function listen(){ if(ai.busy) return;
+  if(ai.listening){ try{ ai.rec.stop(); }catch(e){} return; }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR){ ai.err = "이 휴대폰에서는 말로 묻기가 안 됩니다. 아래 칸에 글로 써 주세요."; paintAsk(); return; }
+  if(window.speechSynthesis) window.speechSynthesis.cancel();
+  const rec = new SR(); ai.rec = rec; rec.lang = "ko-KR"; rec.interimResults = false; rec.maxAlternatives = 1;
+  rec.onresult = e=>{ ai.listening = false; const t = e.results && e.results[0] && e.results[0][0] ? e.results[0][0].transcript : ""; if(t) askCaddie(t); else { ai.err = "말소리를 못 들었습니다. 다시 눌러 주세요."; paintAsk(); } };
+  rec.onerror = e=>{ ai.listening = false; const c = e && e.error;
+    ai.err = c==="not-allowed" || c==="service-not-allowed" ? "마이크 사용이 꺼져 있습니다. 휴대폰 설정에서 이 앱의 마이크를 허용해 주세요." : c==="no-speech" ? "말소리를 못 들었습니다. 다시 눌러 주세요." : c==="network" ? "말을 알아듣는 데 인터넷이 필요합니다. 신호를 확인하거나 글로 써 주세요." : "말을 알아듣지 못했습니다. 아래 칸에 글로 써 주세요."; paintAsk(); };
+  rec.onend = ()=>{ if(ai.listening){ ai.listening = false; paintAsk(); } };
+  ai.listening = true; ai.err = ""; paintAsk();
+  try{ rec.start(); }catch(e){ ai.listening = false; ai.err = "말 듣기를 시작하지 못했습니다. 아래 칸에 글로 써 주세요."; paintAsk(); } }
+function askHtml(){ const r = S.rounds[S.ui.rid]; if(!r) return "";
+  const id = S.ui.rid+"-"+S.ui.hole; if(ai.hole!==id){ ai.hole = id; ai.q = ""; ai.a = ""; ai.err = ""; ai.prev = ""; }
+  let h = `<div class="row"><button class="btn primary grow" data-act="ask">${ai.listening?"듣는 중… (다시 누르면 멈춤)":ai.busy?"캐디가 생각하는 중…":"캐디에게 묻기 (말하기)"}</button><button class="btn" data-act="askq" data-v="여기서 어떻게 치는 게 좋을까요?">어떻게 칠까?</button></div>
+    <div class="row" style="margin-top:6px"><input type="text" id="askq" maxlength="200" placeholder="글로 묻기 · 예: 앞바람인데 몇 번?" autocomplete="off" style="flex:1;min-width:0"><button class="btn" data-act="asksend">보내기</button></div>`;
+  if(ai.q) h += `<p class="sub">질문: ${esc(ai.q)}</p>`;
+  if(ai.a) h += `<div class="note"><b style="font-size:12px;color:var(--muted);display:block">캐디</b>${esc(ai.a)}</div><div class="row"><button class="btn small" data-act="asksay">다시 듣기</button></div>`;
+  if(ai.err) h += `<p class="sub" style="color:var(--bad)">${esc(ai.err)}</p>`;
+  return h; }
+function paintAsk(){ const el = document.getElementById("askbox"); if(el) el.innerHTML = askHtml(); }
+
 /* ---------- 캐디 조언 ---------- */
 function holeHistory(course, n, exceptRid){
   return roundsList().filter(r=>r.course===course && r.id!==exceptRid && r.holes && r.holes[n]).map(r=>Object.assign({date:r.date}, r.holes[n]));
@@ -470,6 +530,14 @@ function vHome(){
   else h += '<div class="list">'+rs.map(r=>{ const t=totals(r);
     return `<button class="item" data-act="view" data-v="${r.id}"><span class="sco num">${t.k?t.s:"–"}</span><span class="t"><b>${COURSES[r.course].name} · ${esc(md(r.date))}</b><span>${t.k}홀 · ${t.k?toParText(t.d):""}</span></span>${r.done?"":'<span class="tag">진행 중</span>'}</button>`; }).join("")+'</div>';
   h += `</section>`;
+  h += `<section class="card"><h2>캐디 설정</h2><p class="sub">클럽별 평소 거리(야드)를 넣어 두면 캐디가 클럽을 추천합니다. 안 쓰는 클럽은 비워 두세요.</p>
+    <div class="clubgrid">${CLUBS.map(x=>`<label><span>${x[1]}</span><input type="number" inputmode="numeric" min="0" max="400" data-club="${x[0]}" value="${(S.clubs && S.clubs[x[0]]) || ""}" aria-label="${x[1]} 거리"></label>`).join("")}</div>
+    <hr><label for="aikey" style="font-weight:500;font-size:15px;display:block;margin-bottom:6px">AI 열쇠 ("캐디에게 묻기"에 필요)</label>
+    <input type="password" id="aikey" placeholder="${aiKey() ? "저장되어 있음 · 바꾸려면 새로 입력" : "sk-ant-… 로 시작하는 열쇠"}" autocomplete="off">
+    <div class="row" style="margin-top:8px"><button class="btn grow" data-act="keysave">열쇠 저장</button>${aiKey() ? `<button class="btn danger" data-act="keydel">열쇠 지우기</button>` : ""}</div>
+    ${ai.keymsg ? `<p class="sub" role="status"><b>${esc(ai.keymsg)}</b></p>` : ""}
+    <p class="sub">열쇠는 이 휴대폰에만 저장되고, 백업 파일이나 드라이브로 보내는 파일에는 들어가지 않습니다. 질문할 때마다 홀 정보·거리·지난 실수 기록·클럽 거리가 AI 회사(Anthropic)로 전송되고, 쓴 만큼 요금이 나갑니다.</p>`;
+  h += `</section>`;
   h += `<section class="card"><h2>기록 백업</h2><p class="sub">기록은 이 휴대폰 안에만 저장됩니다. 휴대폰을 바꾸거나 인터넷 기록을 지우면 사라지니, 가끔 백업 파일을 받아 두세요.</p><div class="row"><button class="btn grow" data-act="backup">백업 파일 받기</button><label class="btn grow" style="display:flex;align-items:center;justify-content:center" for="restore">백업 불러오기</label><input type="file" id="restore" accept="application/json,.json" hidden></div><div class="row" style="margin-top:8px"><button class="btn primary grow" data-act="share">구글 드라이브로 보내기</button></div><p class="sub">누른 뒤 뜨는 창에서 "드라이브"를 고르면 엑셀로 열 수 있는 기록 파일이 저장됩니다.</p><p class="sub" id="bkmsg" role="status"></p></section>`;
   return h;
 }
@@ -488,6 +556,7 @@ function vPlay(){
   <section class="card">
     <div class="holehead"><span class="big">${n}번 홀</span><span class="meta">Par ${par} · ${yardOf(c,n,teeIdx(r))}야드${hcp?` · HCP ${hcp[n-1]}`:""}</span></div>
     <div id="gpsbox" style="margin:8px 0">${gpsHtml()}</div>
+    <div id="askbox" style="margin:8px 0">${askHtml()}</div>
     ${ad.k?`<p class="sub">내 기록: ${ad.k}번 평균 <b class="num" style="font-size:17px;color:var(--ink)">${f1(ad.avg)}</b>타 · 지난번 ${ad.last.score}타 (${esc(md(ad.last.date))})</p>`:""}
     <div class="note"><b style="font-size:12px;color:var(--muted);display:block">코스 안내</b>${esc(COURSES[c].tips[n-1])}</div>
     ${note?`<div class="note"><b style="font-size:12px;color:var(--muted);display:block">내 메모</b>${esc(note)}</div>`:""}
@@ -630,6 +699,14 @@ document.addEventListener("click", ev=>{
     e.ts = ts; e.tee = ""; touchRound(r); }
   else if(a==="miss" && r){ const e=entry(); e.miss = e.miss||[]; const i=e.miss.indexOf(v); if(i>=0) e.miss.splice(i,1); else { e.miss.push(v); if((v==="ob"||v==="water") && !e.pen) e.pen = 1; } touchRound(r); }
   else if(a==="pm" && r){ const e=entry(); e.pm = e.pm||[]; const i=e.pm.indexOf(v); if(i>=0) e.pm.splice(i,1); else e.pm.push(v); touchRound(r); }
+  else if(a==="ask"){ listen(); return; }
+  else if(a==="askq"){ askCaddie(v); return; }
+  else if(a==="asksend"){ const el = document.getElementById("askq"); askCaddie(el ? el.value : ""); return; }
+  else if(a==="asksay"){ sayText(ai.a); return; }
+  else if(a==="keysave"){ const el = document.getElementById("aikey"), k = el ? String(el.value||"").trim() : "";
+    if(!/^sk-ant-\S{20,}$/.test(k)) ai.keymsg = "열쇠 모양이 맞지 않습니다. sk-ant- 로 시작하는 긴 글자를 통째로 붙여 넣어 주세요.";
+    else { try{ localStorage.setItem(AIKEY, k); ai.keymsg = "열쇠를 저장했습니다."; }catch(e){ ai.keymsg = "저장하지 못했습니다."; } } }
+  else if(a==="keydel"){ try{ localStorage.removeItem(AIKEY); }catch(e){} ai.keymsg = "열쇠를 지웠습니다."; }
   else if(a==="gps"){ if(gps.on) gpsStop(); else gpsStart(); S.ui.gps = gps.on; }
   else if(a==="speak"){ speakHole(); return; }
   else if(a==="finish" && r){ r.done = true; touchRound(r); S.ui.view = S.ui.rid; S.ui.tab = "home"; window.scrollTo(0,0); }
@@ -643,6 +720,7 @@ document.addEventListener("click", ev=>{
 document.addEventListener("input", ev=>{
   const el = ev.target;
   if(el.id==="memo"){ const r=S.rounds[S.ui.rid]; if(r){ entry().memo = el.value; touchRound(r); } }
+  else if(el.dataset && el.dataset.club){ S.clubs = S.clubs || {}; const x = parseInt(el.value, 10); if(x>0) S.clubs[el.dataset.club] = Math.min(400, x); else delete S.clubs[el.dataset.club]; persist(); }
   else if(el.dataset && el.dataset.note){ const id=el.dataset.note; holeDoc(id).note = el.value; touchHole(id); }
 });
 document.addEventListener("focusout", ()=>{ if(needRender) setTimeout(()=>{ const a=document.activeElement; if(needRender && !(a && (a.tagName==="INPUT"||a.tagName==="TEXTAREA"))) render(); }, 50); });

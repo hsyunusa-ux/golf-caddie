@@ -705,8 +705,8 @@ function vPlay(){
     <div id="mapbox" style="margin:8px 0">${mapHtml()}</div>
     <div id="askbox" style="margin:8px 0">${askHtml()}</div>
     ${ad.k?`<p class="sub">내 기록: ${ad.k}번 평균 <b class="num" style="font-size:17px;color:var(--ink)">${f1(ad.avg)}</b>타 · 지난번 ${ad.last.score}타 (${esc(md(ad.last.date))})</p>`:""}
-    <div class="note"><b style="font-size:12px;color:var(--muted);display:block">코스 안내</b>${esc(COURSES[c].tips[n-1])}</div>
-    ${(pl=>pl.length?`<div class="note"><b style="font-size:12px;color:var(--muted);display:block">보기 플레이 공략</b>${pl.map(x=>`<span style="display:block;margin-top:4px">${esc(x)}</span>`).join("")}</div>`:"")(bogeyPlan(c,n,yardOf(c,n,teeIdx(r))))}
+    <div class="note"><button data-act="fold" data-v="tipopen" style="display:block;width:100%;text-align:left;background:none;border:0;padding:4px 0;font:inherit;font-size:14px;font-weight:700;color:inherit;cursor:pointer">${S.ui.tipopen?"▼":"▶"} 코스 안내 <span style="font-weight:400;font-size:12px;color:var(--muted)">${S.ui.tipopen?"(누르면 숨김)":"(누르면 보임)"}</span></button>${S.ui.tipopen ? esc(COURSES[c].tips[n-1]) : ""}</div>
+    ${(pl=>pl.length?`<div class="note"><button data-act="fold" data-v="planopen" style="display:block;width:100%;text-align:left;background:none;border:0;padding:4px 0;font:inherit;font-size:14px;font-weight:700;color:inherit;cursor:pointer">${S.ui.planopen?"▼":"▶"} 보기 플레이 공략 <span style="font-weight:400;font-size:12px;color:var(--muted)">${S.ui.planopen?"(누르면 숨김)":"(누르면 보임)"}</span></button>${S.ui.planopen ? pl.map(x=>`<span style="display:block;margin-top:4px">${esc(x)}</span>`).join("") : ""}</div>`:"")(bogeyPlan(c,n,yardOf(c,n,teeIdx(r))))}
     ${note?`<div class="note"><b style="font-size:12px;color:var(--muted);display:block">내 메모</b>${esc(note)}</div>`:""}
     ${tipsHtml(ad.list)}
   </section>
@@ -857,6 +857,7 @@ document.addEventListener("click", ev=>{
   else if(a==="keydel"){ try{ localStorage.removeItem(AIKEY); }catch(e){} ai.keymsg = "열쇠를 지웠습니다."; }
   else if(a==="autosay"){ S.ui.autosay = !S.ui.autosay; if(!S.ui.autosay && window.speechSynthesis) window.speechSynthesis.cancel(); }
   else if(a==="maptog"){ S.ui.map = !S.ui.map; }
+  else if(a==="fold"){ if(v==="tipopen" || v==="planopen") S.ui[v] = !S.ui[v]; }
   else if(a==="asktog"){ S.ui.askopen = !S.ui.askopen; }
   else if(a==="pictog"){ S.ui.pic = !S.ui.pic; }
   else if(a==="gps"){ if(gps.on) gpsStop(); else gpsStart(); S.ui.gps = gps.on; }

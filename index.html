@@ -219,14 +219,44 @@ const COURSES = {
       "티샷은 습지를 넘기고 큰 벙커를 피해야 함. 세컨샷은 물을 넘겨 솟은 그린으로."],
     src:"파·거리·홀 안내는 RTJ 공식 사이트(rtjgolf.com)에서 가져왔습니다. 공식 사이트에 홀 핸디캡은 없어 비워 두었습니다."}
 };
-const MISS = {bunker:"벙커", water:"물", short:"짧았음", long:"길었음", duff:"뒤땅·탑볼", chip:"어프로치 실수"};
+const TEE = {fw:"페어웨이", slice:"슬라이스", hook:"훅", top:"탑볼·쪼로", ob:"OB", water:"물", fbunker:"페어웨이 벙커", rough:"러프·나무"};
+const TEE_OLD = {left:"왼쪽", right:"오른쪽", pen:"벌타"};
+const teeLabel = (t, par) => t==="fw" && par===3 ? "온그린" : (TEE[t] || TEE_OLD[t] || t);
+const teeTags = e => !e ? [] : Array.isArray(e.ts) ? e.ts : ({fw:["fw"], L:["left"], R:["right"], pen:["pen"]}[e.tee] || []);
+const TEE_TIP = {
+  slice:k=>`티샷 슬라이스가 ${k}번 나왔습니다. 왼쪽을 보고 서고, 힘을 빼고 끝까지 돌리세요.`,
+  hook:k=>`티샷 훅이 ${k}번 나왔습니다. 오른쪽을 보고 서고, 손목을 급하게 돌리지 마세요.`,
+  top:k=>`티샷 탑볼·쪼로가 ${k}번 나왔습니다. 머리를 들지 말고 80% 힘으로 치세요.`,
+  ob:k=>`티샷 OB가 ${k}번 나왔습니다. 드라이버 대신 안전한 클럽을 생각하세요.`,
+  water:k=>`티샷이 물에 ${k}번 빠졌습니다. 물 반대쪽을 넉넉히 겨냥하세요.`,
+  fbunker:k=>`티샷이 페어웨이 벙커에 ${k}번 들어갔습니다. 벙커에 못 미치는 클럽이나 반대쪽을 고르세요.`,
+  rough:k=>`티샷이 러프·나무 쪽으로 ${k}번 갔습니다. 페어웨이 넓은 쪽을 겨냥하세요.`,
+  left:k=>`티샷이 왼쪽으로 ${k}번 갔습니다. 오른쪽을 넉넉히 보고 서세요.`,
+  right:k=>`티샷이 오른쪽으로 ${k}번 갔습니다. 왼쪽을 넉넉히 보고 서세요.`
+};
+const MISS = {fat:"뒤땅", top:"탑볼", shank:"생크", slice:"슬라이스", hook:"훅", short:"짧았음", long:"길었음", gbunker:"그린 벙커", water:"물", ob:"OB", chip:"어프로치 실수"};
+const PUTT = {pshort:"짧았음", plong:"길었음", pline:"방향 실수"};
+const PUTT_TIP = {
+  pshort:k=>`퍼팅이 ${k}번 짧았습니다. 홀을 30cm 지나가게 치세요.`,
+  plong:k=>`퍼팅이 ${k}번 길었습니다. 내리막·빠른 그린인지 먼저 보세요.`,
+  pline:k=>`퍼팅 방향 실수가 ${k}번 있었습니다. 홀 뒤에서도 라인을 한 번 더 보세요.`
+};
+const MISS_OLD = {bunker:"벙커", duff:"뒤땅·탑볼"};
+const missLabel = m => MISS[m] || MISS_OLD[m] || m;
 const MISS_TIP = {
-  bunker:k=>`벙커에 ${k}번 빠졌습니다. 벙커 반대쪽을 겨냥하세요.`,
-  water:k=>`물에 ${k}번 빠졌습니다. 물 쪽을 피해 넉넉하게 치세요.`,
+  fat:k=>`뒤땅이 ${k}번 나왔습니다. 체중을 왼발에 두고 공 앞쪽 잔디를 친다고 생각하세요.`,
+  top:k=>`탑볼이 ${k}번 나왔습니다. 공을 끝까지 보고 일어서지 마세요.`,
+  shank:k=>`생크가 ${k}번 나왔습니다. 공에서 반 걸음 떨어져 서고 천천히 치세요.`,
+  slice:k=>`세컨샷 슬라이스가 ${k}번 나왔습니다. 그린 왼쪽을 겨냥하세요.`,
+  hook:k=>`세컨샷 훅이 ${k}번 나왔습니다. 그린 오른쪽을 겨냥하세요.`,
   short:k=>`${k}번 짧았습니다. 한 클럽 길게 잡으세요.`,
   long:k=>`${k}번 길었습니다. 한 클럽 짧게 잡으세요.`,
-  duff:k=>`뒤땅·탑볼이 ${k}번 나왔습니다. 서두르지 말고 리듬만 생각하세요.`,
-  chip:k=>`그린 주변 실수가 ${k}번 있었습니다. 굴리는 어프로치로 안전하게 붙이세요.`
+  gbunker:k=>`그린 벙커에 ${k}번 빠졌습니다. 벙커 반대쪽 그린 넓은 곳을 겨냥하세요.`,
+  water:k=>`물에 ${k}번 빠졌습니다. 물 쪽을 피해 넉넉하게 치세요.`,
+  ob:k=>`그린 전에 OB가 ${k}번 나왔습니다. 무리하지 말고 끊어 가세요.`,
+  chip:k=>`그린 주변 실수가 ${k}번 있었습니다. 굴리는 어프로치로 안전하게 붙이세요.`,
+  bunker:k=>`벙커에 ${k}번 빠졌습니다. 벙커 반대쪽을 겨냥하세요.`,
+  duff:k=>`뒤땅·탑볼이 ${k}번 나왔습니다. 서두르지 말고 리듬만 생각하세요.`
 };
 
 /* ---------- 상태 ---------- */
@@ -322,12 +352,11 @@ function advise(course, n, rid){
   if(!k) return {k:0, avg:null, list:[{lv:"", h:"첫 기록", t:"이 홀은 아직 기록이 없습니다. 오늘 적은 내용이 다음 라운드의 경고가 됩니다."}]};
   const cnt = f => h.filter(f).length;
   const avg = h.reduce((a,e)=>a+e.score,0)/k;
-  const pen = cnt(e=>(e.pen||0)>0 || e.tee==="pen");
+  const pen = cnt(e=>(e.pen||0)>0 || teeTags(e).some(t=>t==="pen"||t==="ob"||t==="water"));
   if(pen) out.push({lv: pen/k>=.5 ? "bad":"warn", h:"벌타 주의", t:`지난 ${k}번 중 ${pen}번 벌타가 나왔습니다. 안전한 클럽으로 페어웨이부터 지키세요.`});
-  const L = cnt(e=>e.tee==="L"), R = cnt(e=>e.tee==="R");
-  if(L>R && L/k>=.5) out.push({lv:"warn", h:"티샷 방향", t:`티샷이 왼쪽으로 ${L}번 갔습니다 (${k}번 중). 오른쪽을 넉넉히 보고 서세요.`});
-  if(R>L && R/k>=.5) out.push({lv:"warn", h:"티샷 방향", t:`티샷이 오른쪽으로 ${R}번 갔습니다 (${k}번 중). 왼쪽을 넉넉히 보고 서세요.`});
-  Object.keys(MISS).forEach(m=>{ const c = cnt(e=>(e.miss||[]).indexOf(m)>=0); if(c && c/k>=1/3) out.push({lv: c/k>=.5 ? "bad":"warn", h:MISS[m], t:MISS_TIP[m](c)}); });
+  Object.keys(TEE_TIP).forEach(t=>{ const c = cnt(e=>teeTags(e).indexOf(t)>=0); if(c && c/k>=1/3) out.push({lv: c/k>=.5 ? "bad":"warn", h:"티샷 "+teeLabel(t,par), t:TEE_TIP[t](c)}); });
+  Object.keys(MISS_TIP).forEach(m=>{ const c = cnt(e=>(e.miss||[]).indexOf(m)>=0); if(c && c/k>=1/3) out.push({lv: c/k>=.5 ? "bad":"warn", h:missLabel(m), t:MISS_TIP[m](c)}); });
+  Object.keys(PUTT).forEach(m=>{ const c = cnt(e=>(e.pm||[]).indexOf(m)>=0); if(c && c/k>=1/3) out.push({lv:"warn", h:"퍼팅 "+PUTT[m], t:PUTT_TIP[m](c)}); });
   const tp = cnt(e=>(e.putts||0)>=3);
   if(tp && tp/k>=1/3) out.push({lv:"warn", h:"3퍼트", t:`이 그린에서 3퍼트가 ${tp}번 나왔습니다. 첫 퍼팅은 넣으려 하지 말고 거리만 맞추세요.`});
   if(avg >= par+2) out.push({lv:"bad", h:"어려운 홀", t:`평균 ${f1(avg)}타로 더블보기 이상입니다. 오늘 목표는 보기입니다.`});
@@ -340,13 +369,13 @@ function advise(course, n, rid){
 
 /* ---------- 통계·진단 ---------- */
 function stats(rs){
-  let holes=0,score=0,par=0,pen=0,tp=0,putts=0,dbl=0,fwN=0,fwHit=0,arN=0,arSum=0;
+  let gir=0,holes=0,score=0,par=0,pen=0,tp=0,putts=0,dbl=0,fwN=0,fwHit=0,arN=0,arSum=0;
   rs.forEach(r=>{ for(const n in r.holes){ const e=r.holes[n], p=parOf(r.course,+n);
-    holes++; score+=e.score; par+=p; pen+=e.pen||0; if((e.putts||0)>=3) tp++; putts+=e.putts||0; if(e.score>=p+2) dbl++;
-    if(p>3 && e.tee){ fwN++; if(e.tee==="fw") fwHit++; }
+    holes++; score+=e.score; par+=p; pen+=e.pen||0; if((e.putts||0)>=3) tp++; putts+=e.putts||0; if(e.score>=p+2) dbl++; if(e.putts>0 && e.score-e.putts<=p-2) gir++;
+    const tg = teeTags(e); if(p>3 && tg.length){ fwN++; if(tg.indexOf("fw")>=0) fwHit++; }
     if(e.around>0){ arN++; arSum+=e.around; } } });
   const k = holes ? 18/holes : 0;
-  return {holes, rounds:rs.length, score18:score*k, toPar18:(score-par)*k, pen18:pen*k, tp18:tp*k, putts18:putts*k, dbl18:dbl*k, fw:fwN?fwHit/fwN:null, around:arN?arSum/arN:null};
+  return {holes, rounds:rs.length, score18:score*k, toPar18:(score-par)*k, pen18:pen*k, tp18:tp*k, putts18:putts*k, dbl18:dbl*k, fw:fwN?fwHit/fwN:null, gir:holes?gir/holes:null, around:arN?arSum/arN:null};
 }
 function issues(st){
   const out = [];
@@ -416,22 +445,17 @@ function vPlay(){
     <div><div class="field" style="margin-bottom:6px"><span class="lab">타수</span><b class="num" style="font-size:24px;color:var(--${d<=0?"good":d===1?"warn":"bad"})">${cur.score}타 · ${scoreName(d)}</b></div>
       <div class="seg rel">${[-2,-1,0,1,2,3,4,5].map(x=>`<button data-act="rel" data-v="${x}" aria-pressed="${x===5 ? d>=5 : d===x}">${x===5 ? (d>5 ? "+"+d+" ↑" : "+5 ↑") : relText(x)}</button>`).join("")}</div></div>
     <hr>
-    <div><div class="lab" style="font-weight:500;font-size:15px;margin-bottom:6px">티샷</div>
-      <div class="seg">
-        <button data-act="tee" data-v="fw" aria-pressed="${cur.tee==="fw"}">${par===3?"온그린":"페어웨이"}</button>
-        <button data-act="tee" data-v="L" aria-pressed="${cur.tee==="L"}">왼쪽</button>
-        <button data-act="tee" data-v="R" aria-pressed="${cur.tee==="R"}">오른쪽</button>
-        <button class="penb" data-act="tee" data-v="pen" aria-pressed="${cur.tee==="pen"}">벌타</button>
-      </div></div>
+    <div><div class="lab" style="font-weight:500;font-size:15px;margin-bottom:6px">티샷 (해당하는 것 모두)</div>
+      <div class="chips">${Object.keys(TEE).map(t=>`<button data-act="tee" data-v="${t}" aria-pressed="${teeTags(cur).indexOf(t)>=0}">${teeLabel(t,par)}</button>`).join("")}</div></div>
+    <div style="margin-top:12px"><div class="lab" style="font-weight:500;font-size:15px;margin-bottom:6px">그린 전까지 (세컨샷·어프로치)</div>
+      <div class="chips">${Object.keys(MISS).map(m=>`<button data-act="miss" data-v="${m}" aria-pressed="${(cur.miss||[]).indexOf(m)>=0}">${MISS[m]}</button>`).join("")}</div></div>
+    <hr>
     <div class="field"><span class="lab">벌타<span class="hint">OB·해저드 합계</span></span>
       <div class="step"><button data-act="inc" data-f="pen" data-d="-1" aria-label="벌타 줄이기">−</button><output>${cur.pen||0}</output><button data-act="inc" data-f="pen" data-d="1" aria-label="벌타 늘리기">+</button></div></div>
     <div class="field"><span class="lab">퍼팅</span>
       <div class="step"><button data-act="inc" data-f="putts" data-d="-1" aria-label="퍼팅 줄이기">−</button><output>${cur.putts||0}</output><button data-act="inc" data-f="putts" data-d="1" aria-label="퍼팅 늘리기">+</button></div></div>
-    <div class="field"><span class="lab">그린 주변 타수<span class="hint">30야드 안에서 홀아웃까지 · 0은 기록 안 함</span></span>
-      <div class="step"><button data-act="inc" data-f="around" data-d="-1" aria-label="그린 주변 타수 줄이기">−</button><output>${cur.around||0}</output><button data-act="inc" data-f="around" data-d="1" aria-label="그린 주변 타수 늘리기">+</button></div></div>
+    <div class="chips" style="margin-top:8px">${Object.keys(PUTT).map(m=>`<button data-act="pm" data-v="${m}" aria-pressed="${(cur.pm||[]).indexOf(m)>=0}">퍼팅 ${PUTT[m]}</button>`).join("")}</div>
     <hr>
-    <div><div class="lab" style="font-weight:500;font-size:15px;margin-bottom:6px">실수 (해당하는 것만)</div>
-      <div class="chips">${Object.keys(MISS).map(m=>`<button data-act="miss" data-v="${m}" aria-pressed="${(cur.miss||[]).indexOf(m)>=0}">${MISS[m]}</button>`).join("")}</div></div>
     <div><label for="memo" style="font-weight:500;font-size:15px;display:block;margin-bottom:6px">한 줄 메모 (다음에 이 홀에서 보입니다)</label>
       <input type="text" id="memo" maxlength="120" value="${esc(cur.memo||"")}" placeholder="예: 세컨샷은 그린 왼쪽이 안전" autocomplete="off"></div>
     <div class="row">
@@ -458,7 +482,7 @@ function tilesHtml(st, per18){
     <div class="tile"><span>퍼팅 수</span><b>${f1(st.putts18)}</b></div>
     <div class="tile ${st.dbl18>=5?"bad":""}"><span>더블보기 이상</span><b>${f1(st.dbl18)}</b></div>
     <div class="tile"><span>페어웨이 안착</span><b>${st.fw==null?"–":Math.round(st.fw*100)+"%"}</b></div>
-    <div class="tile ${st.around!=null&&st.around>=3?"warn":""}"><span>그린 주변 평균</span><b>${st.around==null?"–":f1(st.around)}</b></div>
+    <div class="tile"><span>파온 (그린 적중)</span><b>${st.gir==null?"–":Math.round(st.gir*100)+"%"}</b></div>
   </div><p class="sub">${per18?"기록한 홀 수가 달라도 비교되도록 18홀로 맞춘 숫자입니다.":""}${lab?"":""}</p>`;
 }
 function rxHtml(is){
@@ -491,6 +515,12 @@ function hardHoles(c){
   for(let n=1;n<=18;n++){ const h=holeHistory(c,n,null); if(h.length>=2){ const avg=h.reduce((a,e)=>a+e.score,0)/h.length; rows.push({n, k:h.length, over:avg-parOf(c,n), avg}); } }
   return rows.sort((a,b)=>b.over-a.over).slice(0,3);
 }
+function topMiss(rs){ const c = {}; const add = k => { c[k] = (c[k]||0)+1; };
+  rs.forEach(r=>{ for(const n in r.holes){ const e = r.holes[n], p = parOf(r.course,+n);
+    teeTags(e).forEach(t=>{ if(t!=="fw") add("티샷 "+teeLabel(t,p)); }); (e.miss||[]).forEach(m=>add(missLabel(m))); (e.pm||[]).forEach(m=>add("퍼팅 "+(PUTT[m]||m))); if((e.putts||0)>=3) add("3퍼트"); } });
+  const top = Object.keys(c).sort((a,b)=>c[b]-c[a]).slice(0,6);
+  if(!top.length) return "";
+  return `<section class="card"><h2>자주 나온 문제</h2><p class="sub">최근 ${rs.length}라운드에서 나온 횟수입니다.</p><div class="list">${top.map(k=>`<div class="item"><span class="sco num">${c[k]}번</span><span class="t"><b>${esc(k)}</b></span></div>`).join("")}</div></section>`; }
 function vStats(){
   const rs = roundsList().filter(r=>holeCount(r)>=9), rec = rs.slice(0,5);
   if(!rs.length) return `<section class="card"><h2>약점 진단</h2><p class="sub">9홀 이상 기록한 라운드가 있어야 진단이 나옵니다. 5라운드가 쌓이면 가장 정확합니다.</p>
@@ -499,6 +529,7 @@ function vStats(){
   let h = `<section class="card"><h2>먼저 고칠 것</h2><p class="sub">최근 ${rec.length}라운드 기준${rec.length<5?" · 5라운드가 쌓이면 더 정확합니다":""}</p>${rxHtml(issues(st))}</section>
   <section class="card"><h2>최근 ${rec.length}라운드 평균</h2>
     <div class="holehead"><span class="big num">${f1(st.score18)}</span><span class="meta">타 · ${toParText(Math.round(st.toPar18))}</span></div>${tilesHtml(st,true)}</section>
+  ${topMiss(rec)}
   <section class="card"><h2>점수 추세</h2>${chart(rs)}</section>`;
   ["links","lake"].forEach(c=>{ const hh = hardHoles(c); if(hh.length) h += `<section class="card"><h2>${COURSES[c].name}에서 타수를 가장 많이 잃는 홀</h2><div class="list">${hh.map(x=>`<div class="item"><span class="sco num">${x.n}번</span><span class="t"><b>평균 ${f1(x.avg)}타 (파 ${parOf(c,x.n)})</b><span>${x.k}번 기록 · 파보다 +${f1(x.over)}</span></span></div>`).join("")}</div></section>`; });
   return h;
@@ -541,8 +572,11 @@ document.addEventListener("click", ev=>{
   else if(a==="next"){ if(r){ entry(); touchRound(r); if(S.ui.hole<18) S.ui.hole++; window.scrollTo(0,0); } }
   else if(a==="inc" && r){ const e=entry(), f=b.dataset.f, nv=(e[f]||0)+(+b.dataset.d); e[f] = Math.max(LIM[f][0], Math.min(LIM[f][1], nv)); touchRound(r); }
   else if(a==="rel" && r){ const e=entry(), p=parOf(r.course,S.ui.hole), x=+v; e.score = x===5 ? (e.score-p>=5 ? Math.min(15, e.score+1) : p+5) : Math.max(1, p+x); touchRound(r); }
-  else if(a==="tee" && r){ const e=entry(); e.tee = e.tee===v ? "" : v; if(e.tee==="pen" && !e.pen) e.pen = 1; touchRound(r); }
-  else if(a==="miss" && r){ const e=entry(); e.miss = e.miss||[]; const i=e.miss.indexOf(v); if(i>=0) e.miss.splice(i,1); else e.miss.push(v); touchRound(r); }
+  else if(a==="tee" && r){ const e=entry(); let ts = teeTags(e).filter(t=>TEE[t]); const i = ts.indexOf(v);
+    if(i>=0) ts.splice(i,1); else if(v==="fw") ts = ["fw"]; else { ts = ts.filter(t=>t!=="fw"); ts.push(v); if((v==="ob"||v==="water") && !e.pen) e.pen = 1; }
+    e.ts = ts; e.tee = ""; touchRound(r); }
+  else if(a==="miss" && r){ const e=entry(); e.miss = e.miss||[]; const i=e.miss.indexOf(v); if(i>=0) e.miss.splice(i,1); else { e.miss.push(v); if((v==="ob"||v==="water") && !e.pen) e.pen = 1; } touchRound(r); }
+  else if(a==="pm" && r){ const e=entry(); e.pm = e.pm||[]; const i=e.pm.indexOf(v); if(i>=0) e.pm.splice(i,1); else e.pm.push(v); touchRound(r); }
   else if(a==="finish" && r){ r.done = true; touchRound(r); S.ui.view = S.ui.rid; S.ui.tab = "home"; window.scrollTo(0,0); }
   else if(a==="course"){ S.ui.course = v; }
   else if(a==="par"){ const id=b.dataset.id; holeDoc(id).par = +v; touchHole(id); }
@@ -559,11 +593,10 @@ document.addEventListener("input", ev=>{
 document.addEventListener("focusout", ()=>{ if(needRender) setTimeout(()=>{ const a=document.activeElement; if(needRender && !(a && (a.tagName==="INPUT"||a.tagName==="TEXTAREA"))) render(); }, 50); });
 
 function csvAll(){ const q = x => { x = String(x==null?"":x); if(/^[=+\-@]/.test(x)) x = "'"+x; return '"'+x.replace(/"/g,'""')+'"'; };
-  const TD = {fw:"페어웨이/온그린", L:"왼쪽", R:"오른쪽", pen:"벌타"};
-  const rows = [["날짜","코스","티","홀","파","야드","타수","파대비","퍼팅","벌타","티샷","그린주변타수","실수","메모"].map(q).join(",")];
+    const rows = [["날짜","코스","티","홀","파","야드","타수","파대비","퍼팅","벌타","티샷","그린전실수","퍼팅실수","파온","메모"].map(q).join(",")];
   Object.keys(S.rounds).map(id=>S.rounds[id]).filter(r=>r && r.holes).sort((a,b)=>String(a.date).localeCompare(String(b.date))).forEach(r=>{
     Object.keys(r.holes).map(Number).sort((a,b)=>a-b).forEach(n=>{ const e = r.holes[n], par = parOf(r.course,n);
-      rows.push([q(r.date), q(COURSES[r.course].name), q(TEES[teeIdx(r)]), n, par, yardOf(r.course,n,teeIdx(r)), e.score, e.score-par, e.putts, e.pen||0, q(TD[e.tee]||""), e.around||0, q((e.miss||[]).map(m=>MISS[m]||m).join(" / ")), q(e.memo||"")].join(",")); }); });
+      rows.push([q(r.date), q(COURSES[r.course].name), q(TEES[teeIdx(r)]), n, par, yardOf(r.course,n,teeIdx(r)), e.score, e.score-par, e.putts, e.pen||0, q(teeTags(e).map(t=>teeLabel(t,par)).join(" / ")), q((e.miss||[]).map(missLabel).join(" / ")), q((e.pm||[]).map(m=>PUTT[m]||m).join(" / ")), q(e.putts>0 && e.score-e.putts<=par-2 ? "O" : ""), q(e.memo||"")].join(",")); }); });
   return {text:"\ufeff"+rows.join("\r\n"), count:rows.length-1}; }
 function saveFile(blob, name){ const u = URL.createObjectURL(blob), l = document.createElement("a"); l.href = u; l.download = name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(u), 5000); }
 function shareCsv(){ const say = t => { const m = document.getElementById("bkmsg"); if(m) m.textContent = t; };

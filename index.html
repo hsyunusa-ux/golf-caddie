@@ -556,14 +556,14 @@ function aiContext(r){ const c = r.course, k = S.ui.hole, par = parOf(c,k), d = 
 function sayText(t){ const ss = window.speechSynthesis; if(!ss || typeof SpeechSynthesisUtterance==="undefined" || !t) return; ss.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = "ko-KR"; ss.speak(u); }
 function waitPos(ms){ if(gps.pos || gps.err || !navigator.geolocation) return Promise.resolve();
   return new Promise(res=>{ const t0 = Date.now(), tick = ()=>{ if(gps.pos || gps.err || Date.now()-t0 >= ms) res(); else setTimeout(tick, 250); }; setTimeout(tick, 250); }); }
-const AI_PHOTO = " 이번 질문에는 공이 놓인 자리를 찍은 사진이 함께 옵니다. 사진에서 실제로 보이는 것만 근거로 삼으세요: 공이 잔디에 얼마나 잠겼는지, 잔디 길이와 결(순결인지 역결인지), 맨땅·디봇·모래·젖은 땅인지, 공 뒤에 클럽이 들어갈 자리가 있는지. 경사는 사진으로 뚜렷이 보일 때만 말하고, 확실하지 않으면 추측하지 말고 경사는 사진으로는 확실치 않으니 발로 느낀 대로 알려 달라고 한 문장으로 말하세요. 그다음 이 자리에서 치는 법을 권하세요: 클럽을 길게 또는 짧게, 그립을 내려 잡을지, 공 위치, 겨냥할 방향, 스윙 크기. 왼손잡이 기준 경사 상식: 공이 발보다 높으면 오른쪽으로, 발보다 낮으면 왼쪽으로 휘기 쉽습니다. 오르막 자리는 높이 뜨고 짧아지며 오른쪽으로, 내리막 자리는 낮게 가고 왼쪽으로 가기 쉽습니다. 깊은 러프나 나쁜 자리에서는 긴 클럽을 권하지 말고 페어웨이로 빼내는 선택을 우선하세요. 사진 답은 3~5문장까지 괜찮습니다. 사진이 흐리거나 공 자리가 아니어서 판단할 수 없으면 그렇게 말하고 다시 찍어 달라고 하세요.";
+const AI_PHOTO = " 이번 질문에는 공이 놓인 자리를 찍은 사진이 함께 옵니다. 사진은 한 장에서 네 장까지 올 수 있습니다: 공을 가까이 찍은 것(잠긴 정도와 잔디), 공 뒤에서 목표 쪽을 찍은 것(앞의 장애물과 겨냥할 곳), 옆에서 찍은 것(발밑 경사). 여러 장을 함께 보고 하나의 조언으로 답하고, 사진마다 따로 설명하지 마세요. 옆에서 찍은 사진에서 경사가 뚜렷하면 그 경사를 근거로 삼아도 됩니다. 사진에서 실제로 보이는 것만 근거로 삼으세요: 공이 잔디에 얼마나 잠겼는지, 잔디 길이와 결(순결인지 역결인지), 맨땅·디봇·모래·젖은 땅인지, 공 뒤에 클럽이 들어갈 자리가 있는지. 경사는 사진으로 뚜렷이 보일 때만 말하고, 확실하지 않으면 추측하지 말고 경사는 사진으로는 확실치 않으니 발로 느낀 대로 알려 달라고 한 문장으로 말하세요. 그다음 이 자리에서 치는 법을 권하세요: 클럽을 길게 또는 짧게, 그립을 내려 잡을지, 공 위치, 겨냥할 방향, 스윙 크기. 왼손잡이 기준 경사 상식: 공이 발보다 높으면 오른쪽으로, 발보다 낮으면 왼쪽으로 휘기 쉽습니다. 오르막 자리는 높이 뜨고 짧아지며 오른쪽으로, 내리막 자리는 낮게 가고 왼쪽으로 가기 쉽습니다. 깊은 러프나 나쁜 자리에서는 긴 클럽을 권하지 말고 페어웨이로 빼내는 선택을 우선하세요. 사진 답은 3~5문장까지 괜찮습니다. 사진이 흐리거나 공 자리가 아니어서 판단할 수 없으면 그렇게 말하고 다시 찍어 달라고 하세요.";
 function shrinkPhoto(file){ return new Promise((ok, no)=>{ const url = URL.createObjectURL(file), im = new Image();
   im.onload = ()=>{ try{ const k = Math.min(1, 1280/Math.max(im.width, im.height)), cv = document.createElement("canvas"); cv.width = Math.max(1, Math.round(im.width*k)); cv.height = Math.max(1, Math.round(im.height*k));
     cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height); const d = cv.toDataURL("image/jpeg", 0.82); URL.revokeObjectURL(url); if(d.indexOf("data:image/jpeg;base64,")!==0) no(new Error("jpeg")); else ok(d); }catch(e){ no(e); } };
   im.onerror = ()=>{ URL.revokeObjectURL(url); no(new Error("load")); }; im.src = url; }); }
 const AI_KNOW = "\n\n[상황별 샷 요령 - 이 골퍼(왼손잡이, 보기 플레이어)에게 권할 기준. 왼손잡이라 앞발은 오른발, 뒷발은 왼발입니다. 지금 상황에 맞는 항목만 골라 한두 가지만 말하고, 목록을 읽어 주지 마세요.]\n얕은 러프(공이 반 이상 보임): 평소 클럽 그대로, 그립만 단단히. 평소보다 더 굴러갈 수 있음.\n깊은 러프(공이 반 이상 잠김): 7번 아이언보다 긴 클럽과 우드는 쓰지 않음. 9번이나 웨지로 가파르게 내려쳐 페어웨이로 빼냄. 잔디가 헤드를 감아 닫히므로 공이 오른쪽으로 가기 쉬움 - 조금 왼쪽을 보고 그립을 단단히.\n디봇 자국·맨땅: 공을 뒷발 쪽으로 공 한 개, 체중은 앞발, 한 클럽 길게 잡고 4분의 3 스윙으로 공부터 맞힘. 낮게 나가서 더 구름.\n페어웨이 벙커: 먼저 턱을 넘길 수 있는 클럽인지 확인. 넘길 수 있으면 한 클럽 길게, 그립을 조금 내려 잡고, 발은 살짝만 묻고 하체를 조용히, 공부터 깨끗이. 턱이 높으면 웨지로 탈출만.\n그린 벙커: 샌드웨지 페이스를 열고 공은 앞발 쪽, 공 뒤 5센티미터 모래를 치고 끝까지 휘두름. 목표는 한 번에 나오는 것. 젖거나 딱딱한 모래는 페이스를 덜 열고 작게.\n오르막 자리(앞발이 높음): 어깨를 경사와 나란히, 한 클럽 길게(높이 뜨고 짧아짐), 오른쪽으로 가기 쉬우니 조금 왼쪽 겨냥.\n내리막 자리(앞발이 낮음): 어깨를 경사와 나란히, 공은 뒷발 쪽, 체중 앞발, 낮게 나가므로 한 클럽 짧게(로프트 많은 클럽), 왼쪽으로 가기 쉬우니 조금 오른쪽 겨냥. 경사를 따라 낮게 끝까지.\n공이 발보다 높음: 그립을 내려 잡고 조금 서서 침. 오른쪽으로 휘므로 왼쪽 겨냥.\n공이 발보다 낮음: 무릎을 더 굽히고 끝까지 그 높이 유지, 한 클럽 길게. 왼쪽으로 휘므로 오른쪽 겨냥.\n모든 경사: 4분의 3 스윙, 균형이 먼저. 거리 욕심 금지.\n맞바람: 시속 10마일마다 한 클럽 길게, 더 부드럽게(세게 치면 더 뜸). 뒷바람: 한 클럽 짧게. 옆바람: 바람이 불어오는 쪽을 겨냥하고 평소 스윙.\n나무 밑·낮게 쳐야 할 때: 5~7번 아이언, 공은 뒷발 쪽, 그립 내려 잡고 허리 높이까지만 스윙해 페어웨이로. 나무 사이 좁은 틈은 노리지 않음.\n그린 주변: 굴릴 수 있으면 굴림. 퍼터가 되면 퍼터, 아니면 8·9번으로 칩, 꼭 띄워야 할 때만 웨지. 칩은 체중 앞발, 손이 공보다 앞, 손목 쓰지 않기.\n30~80야드: 풀스윙이 아니라 스윙 크기로 거리 조절. 내려오면서 속도를 줄이지 않기.\n젖은 땅: 뒤땅이 쉬움 - 공을 조금 뒷발 쪽, 한 클럽 길게, 공부터.\n긴 퍼트: 방향보다 거리. 홀 주변 1미터 원 안에 세우기. 내리막 퍼트는 더 많이 휘고, 오르막은 홀을 지나가게.\n같은 실수가 이어질 때 한 가지 처방 - 뒤땅: 체중을 앞발에 두고 끝까지 돌기. 탑볼: 일어나지 말고 공 뒤 잔디를 끝까지 보기. 생크: 체중이 발끝으로 쏠리지 않게 하고 공에서 반 뼘 떨어져 서기. 슬라이스(왼쪽으로 휨): 휘는 만큼 오른쪽을 겨냥하고 힘을 빼기. 훅(오른쪽으로 휨): 휘는 만큼 왼쪽을 겨냥.\n발밑 경사, 바람, 공이 놓인 상태는 골퍼가 말하거나 사진으로 보여 준 것만 압니다. 지도 높낮이는 그린까지의 오르막·내리막일 뿐 발밑 경사가 아닙니다.";
-async function askCaddie(q, img){ const r = S.rounds[S.ui.rid]; if(!r || ai.busy) return; q = (q||"").trim(); if(!q) return;
-  const key = aiKey(); ai.q = q; ai.a = ""; ai.err = ""; ai.pic = img || "";
+async function askCaddie(q, img){ if(typeof img==="string") img = [img]; if(img && !img.length) img = null; const r = S.rounds[S.ui.rid]; if(!r || ai.busy) return; q = (q||"").trim(); if(!q) return;
+  const key = aiKey(); ai.q = q; ai.a = ""; ai.err = ""; ai.pic = img || null;
   if(!key){ ai.err = "AI 열쇠가 없습니다. 홈 화면 아래 '캐디 설정'에서 먼저 넣어 주세요."; paintAsk(); return; }
   ai.busy = true; paintAsk();
   if(!gps.on){ gpsStart(); S.ui.gps = true; persist(); paintGps(); }
@@ -573,7 +573,7 @@ async function askCaddie(q, img){ const r = S.rounds[S.ui.rid]; if(!r || ai.busy
     const res = await fetch("https://api.anthropic.com/v1/messages", {method:"POST", signal: ctl ? ctl.signal : undefined,
       headers:{"content-type":"application/json", "x-api-key":key, "anthropic-version":"2026-10-21", "anthropic-beta":"server-side-fallback-2026-07-01", "anthropic-dangerous-direct-browser-access":"true"},
       body: JSON.stringify({model:"claude-opus-5-6", max_tokens:4000, system:AI_SYS+AI_KNOW+(img ? AI_PHOTO : ""), output_config:{effort:"low"}, fallbacks:"default",
-        messages:[{role:"user", content:(tx=>img ? [{type:"image", source:{type:"base64", media_type:"image/jpeg", data:img.split(",")[1]}}, {type:"text", text:tx}] : tx)("[지금 상황]\n"+aiContext(r)+"\n\n[골퍼의 질문]\n"+q)}]})});
+        messages:[{role:"user", content:(tx=>img ? img.map(d=>({type:"image", source:{type:"base64", media_type:"image/jpeg", data:d.split(",")[1]}})).concat([{type:"text", text:tx}]) : tx)("[지금 상황]\n"+aiContext(r)+"\n\n[골퍼의 질문]\n"+q)}]})});
     let j = null; try{ j = await res.json(); }catch(e){}
     if(!res.ok){ const m = (j && j.error && j.error.message) || "";
       ai.err = res.status===401 ? "AI 열쇠가 맞지 않습니다. 캐디 설정에서 다시 넣어 주세요." : res.status===429 ? "요청이 많아 잠시 막혔습니다. 조금 뒤에 다시 눌러 주세요." : /credit/i.test(m) ? "AI 이용 잔액이 부족합니다. Claude Console에서 충전해 주세요." : "AI가 답하지 못했습니다 ("+res.status+"). "+m.slice(0,160); }
@@ -595,12 +595,12 @@ function listen(){ if(ai.busy) return;
   ai.listening = true; ai.err = ""; paintAsk();
   try{ rec.start(); }catch(e){ ai.listening = false; ai.err = "말 듣기를 시작하지 못했습니다. 아래 칸에 글로 써 주세요."; paintAsk(); } }
 function askHtml(){ const r = S.rounds[S.ui.rid]; if(!r) return "";
-  const id = S.ui.rid+"-"+S.ui.hole; if(ai.hole!==id){ ai.hole = id; ai.q = ""; ai.a = ""; ai.err = ""; ai.prev = ""; }
+  const id = S.ui.rid+"-"+S.ui.hole; if(ai.hole!==id){ ai.hole = id; ai.q = ""; ai.a = ""; ai.err = ""; ai.prev = ""; ai.pics = []; }
   let h = !S.ui.askopen ? (ai.listening||ai.busy ? `<p class="sub">${ai.listening?"듣는 중…":"캐디가 생각하는 중…"}</p>` : "") : `<div class="row"><button class="btn primary grow" data-act="ask">${ai.listening?"듣는 중… (다시 누르면 멈춤)":ai.busy?"캐디가 생각하는 중…":"말로 묻기"}</button></div>
     <div class="row" style="margin-top:6px"><button class="btn small grow" data-act="askq" data-v="여기서 어떻게 치는 게 좋을까요?">어떻게 칠까?</button><button class="btn small grow" data-act="askq" data-v="이 홀 티샷 전에 브리핑해 주세요. 어디를 보고 무엇으로 칠지, 꼭 피할 것 하나, 그리고 지금 제 흐름에 맞는 마음가짐 한마디를 알려 주세요.">홀 브리핑</button><button class="btn small grow" data-act="askq" data-v="방금 실수해서 마음이 흔들립니다. 오늘 흐름을 보고, 다음 샷 전에 마음을 잡을 수 있게 짧게 말해 주세요.">멘탈</button></div>
-    <div class="row" style="margin-top:6px"><label class="btn grow" style="text-align:center;cursor:pointer">공 사진 찍어 묻기<input type="file" id="askphoto" accept="image/*" capture="environment" style="display:none"></label></div>
+    ${(p=>`<div style="margin-top:8px;padding:8px;border:1px dashed var(--line,#bbb);border-radius:10px"><b style="font-size:13px">사진으로 묻기</b><p class="sub" style="font-size:12px;margin:2px 0 6px">① 공 가까이 ② 공 뒤에서 목표 쪽 ③ 옆에서(경사) · 한 장만 찍어도 됩니다 (최대 4장)</p>${p.length ? `<div style="display:flex;gap:6px;margin-bottom:6px">${p.map(d=>`<img src="${d}" alt="찍은 사진" style="width:23%;max-height:110px;object-fit:cover;border-radius:8px">`).join("")}</div>` : ""}<div class="row">${p.length<4 ? `<label class="btn grow" style="text-align:center;cursor:pointer">${p.length ? "사진 더 찍기 ("+p.length+"/4)" : "사진 찍기"}<input type="file" id="askphoto" accept="image/*" capture="environment" style="display:none"></label>` : ""}${p.length ? `<button class="btn" data-act="photoclr">지우기</button>` : ""}</div>${p.length ? `<div class="row" style="margin-top:6px"><button class="btn primary grow" data-act="photosend">사진 ${p.length}장 보고 조언 받기</button></div>` : ""}</div>`)(ai.pics || (ai.pics = []))}
     <div class="row" style="margin-top:6px"><input type="text" id="askq" maxlength="200" placeholder="글로 묻기 · 예: 앞바람인데 몇 번?" autocomplete="off" style="flex:1;min-width:0"><button class="btn" data-act="asksend">보내기</button></div>`;
-  if(ai.q && ai.pic) h += `<img src="${ai.pic}" alt="보낸 공 사진" style="display:block;max-width:45%;max-height:160px;border-radius:8px;margin:8px 0">`;
+  if(ai.q && ai.pic) h += `<div style="display:flex;gap:6px;margin:8px 0">${ai.pic.map(d=>`<img src="${d}" alt="보낸 공 사진" style="width:23%;max-height:110px;object-fit:cover;border-radius:8px">`).join("")}</div>`;
   if(ai.q) h += `<p class="sub">질문: ${esc(ai.q)}</p>`;
   if(ai.a) h += `<div class="note"><b style="font-size:12px;color:var(--muted);display:block">캐디</b>${esc(ai.a)}</div><div class="row"><button class="btn small" data-act="asksay">다시 듣기</button></div>`;
   if(ai.err) h += `<p class="sub" style="color:var(--bad)">${esc(ai.err)}</p>`;
@@ -867,6 +867,9 @@ document.addEventListener("click", ev=>{
   else if(a==="maptog"){ S.ui.map = !S.ui.map; }
   else if(a==="fold"){ if(v==="tipopen" || v==="planopen") S.ui[v] = !S.ui[v]; }
   else if(a==="asktog"){ S.ui.askopen = !S.ui.askopen; }
+  else if(a==="photoclr"){ ai.pics = []; paintAsk(); return; }
+  else if(a==="photosend"){ if(ai.busy || !ai.pics || !ai.pics.length) return; const el = document.getElementById("askq"), extra = el ? (el.value||"").trim() : "", p = ai.pics; ai.pics = [];
+    askCaddie("공이 놓인 자리 사진 "+p.length+"장입니다. 라이와 잔디, 보이는 경사를 보고 어떻게 칠지 알려 주세요."+(extra ? " "+extra : ""), p); return; }
   else if(a==="pictog"){ S.ui.pic = !S.ui.pic; }
   else if(a==="gps"){ if(gps.on) gpsStop(); else gpsStart(); S.ui.gps = gps.on; }
   else if(a==="speak"){ speakHole(); return; }
@@ -880,7 +883,7 @@ document.addEventListener("click", ev=>{
 });
 document.addEventListener("change", async ev=>{ const t = ev.target; if(!t || t.id!=="askphoto" || !t.files || !t.files[0] || ai.busy) return;
   const file = t.files[0], el = document.getElementById("askq"), extra = el ? (el.value||"").trim() : "";
-  try{ const d = await shrinkPhoto(file); t.value = ""; askCaddie("공이 놓인 자리 사진입니다. 라이와 잔디 상태를 보고 어떻게 칠지 알려 주세요."+(extra ? " "+extra : ""), d); }
+  try{ const d = await shrinkPhoto(file); t.value = ""; ai.pics = (ai.pics||[]).concat([d]).slice(0,4); ai.err = ""; paintAsk(); const e2 = document.getElementById("askq"); if(e2 && extra) e2.value = extra; }
   catch(e){ ai.q = ""; ai.a = ""; ai.err = "사진을 읽지 못했습니다. 다시 찍어 주세요."; paintAsk(); } });
 document.addEventListener("input", ev=>{
   const el = ev.target;

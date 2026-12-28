@@ -452,7 +452,8 @@ function aiContext(r){ const c = r.course, k = S.ui.hole, par = parOf(c,k), d = 
   L.push("코스: RTJ Grand National "+COURSES[c].name+" "+k+"번 홀, 파 "+par+", "+TEES[teeIdx(r)]+" 티 기준 "+yardOf(c,k,teeIdx(r))+"야드");
   if(d && d.mid<=1500){ L.push("지금 위치(GPS, 오차 약 "+d.acc+"야드): 그린 중앙까지 "+d.mid+"야드, 그린 앞 "+d.front+"야드, 그린 뒤 "+d.back+"야드");
     const bl = bunkerList(c,k); if(bl.length) L.push("앞쪽 벙커(닿는 거리~넘기는 거리, 야드): "+bl.map(x=>x.name+" "+x.near+"~"+x.far).join(", ")); }
-  else L.push("지금 위치: 모름(GPS 꺼짐 또는 코스 밖). 남은 거리가 필요하면 골퍼에게 물어볼 것");
+  else if(d) L.push("지금 위치: 골프장 밖(집 등에서 연습으로 묻는 중). 남은 거리를 되묻지 말고, 이 홀 티에서 치는 상황으로 보고 답할 것");
+  else L.push("지금 위치: GPS가 아직 위치를 못 잡음. 남은 거리를 되묻지 말고 티에서 치는 상황으로 보고 답하되, 골퍼가 질문에서 거리를 말했으면 그 거리를 쓸 것");
   L.push("코스 안내: "+COURSES[c].tips[k-1]);
   const pl = bogeyPlan(c,k,yardOf(c,k,teeIdx(r))); if(pl.length) L.push("지도 자료로 계산한 보기 공략(티 기준, 참고용): "+pl.join(" "));
   const F = FACTS[c] && FACTS[c][k-1]; if(F) L.push("그린 크기: 앞뒤 약 "+F.d+"야드, 좌우 약 "+F.w+"야드"); if(note) L.push("골퍼가 적어 둔 홀 메모: "+note);
@@ -464,10 +465,14 @@ function aiContext(r){ const c = r.course, k = S.ui.hole, par = parOf(c,k), d = 
   if(ai.prev) L.push("이 홀에서 방금 나눈 대화: "+ai.prev);
   return L.join("\n"); }
 function sayText(t){ const ss = window.speechSynthesis; if(!ss || typeof SpeechSynthesisUtterance==="undefined" || !t) return; ss.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = "ko-KR"; ss.speak(u); }
+function waitPos(ms){ if(gps.pos || gps.err || !navigator.geolocation) return Promise.resolve();
+  return new Promise(res=>{ const t0 = Date.now(), tick = ()=>{ if(gps.pos || gps.err || Date.now()-t0 >= ms) res(); else setTimeout(tick, 250); }; setTimeout(tick, 250); }); }
 async function askCaddie(q){ const r = S.rounds[S.ui.rid]; if(!r || ai.busy) return; q = (q||"").trim(); if(!q) return;
   const key = aiKey(); ai.q = q; ai.a = ""; ai.err = "";
   if(!key){ ai.err = "AI 열쇠가 없습니다. 홈 화면 아래 '캐디 설정'에서 먼저 넣어 주세요."; paintAsk(); return; }
   ai.busy = true; paintAsk();
+  if(!gps.on){ gpsStart(); S.ui.gps = true; persist(); paintGps(); }
+  await waitPos(6000);
   const ctl = typeof AbortController!=="undefined" ? new AbortController() : null, tm = setTimeout(()=>{ if(ctl) ctl.abort(); }, 45000);
   try{
     const res = await fetch("https://api.anthropic.com/v1/messages", {method:"POST", signal: ctl ? ctl.signal : undefined,

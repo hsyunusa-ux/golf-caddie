@@ -411,6 +411,25 @@ const ydBetween = (a,b) => { const k = Math.PI/180, p = (b[0]-a[0])*k, q = (b[1]
 function greenDist(c, n){ const g = GEO[c] && GEO[c][n-1]; if(!g || !gps.pos) return null;
   const me = [gps.pos.lat, gps.pos.lon], ds = g.p.map(x=>ydBetween(me,x));
   return {mid:Math.round(ydBetween(me,g.c)), front:Math.round(Math.min.apply(null,ds)), back:Math.round(Math.max.apply(null,ds)), acc:Math.round((gps.pos.acc||0)*1.09361), up:(pe=>pe==null || !ELEV[c] ? null : Math.round((ELEV[c][n-1].g-pe)*M2Y))(elevAt(c,n,me[0],me[1]))}; }
+function waterList(c, n){ const g = GEO[c] && GEO[c][n-1], M = MAPD[c] && MAPD[c][n-1]; if(!g || !M || !M.w.length || !gps.pos) return [];
+  const me = [gps.pos.lat, gps.pos.lon], k = Math.PI/180, co = Math.cos(me[0]*k), Y = k*6371000*1.09361;
+  const xy = p => [(p[1]-me[1])*co*Y, (p[0]-me[0])*Y], G = xy(g.c), dG = Math.hypot(G[0],G[1]); if(dG < 5 || dG > 700) return [];
+  const ux = G[0]/dG, uy = G[1]/dG, end = dG+40, hits = [], side = {L:null, R:null}, smp = [];
+  M.w.forEach(w=>{ const P = w.map(xy);
+    for(let i=0;i<P.length;i++){ const a = P[i], b = P[(i+1)%P.length], ex = b[0]-a[0], ey = b[1]-a[1], L = Math.hypot(ex,ey); if(!L || L > 120) continue;
+      const den = ux*ey - uy*ex; /* 내 위치→그린 선과 물 가장자리가 만나는 곳 */
+      if(Math.abs(den) > 1e-9){ const t = (a[0]*ey - a[1]*ex)/den, s = (a[0]*uy - a[1]*ux)/den; if(s>=0 && s<=1 && t>10 && t<end) hits.push(t); }
+      const m = Math.max(1, Math.ceil(L/5));
+      for(let j=0;j<m;j++){ const x = a[0]+ex*j/m, y = a[1]+ey*j/m, al = x*ux+y*uy, lt = ux*y-uy*x, d = Math.abs(lt);
+        if(al < 20 || al > dG+15 || d < 6 || d > 45) continue; smp.push([lt>0?"L":"R", al, d]); } } });
+  hits.sort((a,b)=>a-b); const cross = t => { for(let i=0;i<hits.length;i+=2) if(t > hits[i]-15 && t < (i+1<hits.length ? hits[i+1] : end)+15) return true; return false; };
+  smp.forEach(v=>{ if(cross(v[1])) return; const S2 = side[v[0]] || (side[v[0]] = {a0:v[1], a1:v[1], off:v[2]}); S2.a0 = Math.min(S2.a0, v[1]); S2.a1 = Math.max(S2.a1, v[1]); S2.off = Math.min(S2.off, v[2]); });
+  const out = [], fr = hits.filter(t=>t < dG), bk = hits.filter(t=>t >= dG);
+  if(fr.length){ const a = Math.round(fr[0]), b = fr.length>1 ? Math.round(fr[fr.length-1]) : null; out.push(b && b-a > 230 ? {name:"그린 직선 방향 물 (돌아가는 홀)", near:a, far:b, kind:"x"} : {name:"앞 물", near:a, far:b, kind:"f"}); }
+  ["L","R"].forEach(s=>{ const v = side[s]; if(v) out.push({name:(s==="L"?"왼쪽":"오른쪽")+" 물 (옆 "+Math.round(v.off)+"야드)", near:Math.round(v.a0), far:Math.round(v.a1), kind:s}); });
+  if(bk.length) out.push({name:"그린 뒤 물", near:Math.round(bk[0]), far:null, kind:"b"});
+  return out; }
+const waterText = x => x.kind==="x" ? "그린 쪽 직선 방향은 "+x.near+"야드부터 물입니다. 페어웨이 쪽으로 돌아가세요" : x.kind==="f" ? (x.far ? "앞 물 "+x.near+"야드부터, 넘기려면 "+x.far+"야드" : "앞 물 "+x.near+"야드부터") : x.kind==="b" ? "그린 뒤 물 "+x.near+"야드" : x.name.replace(/[()]/g,"")+" "+x.near+"~"+x.far+"야드 구간";
 function bunkerList(c, n){ const g = GEO[c] && GEO[c][n-1]; if(!g || !g.b || !gps.pos) return [];
   const me = [gps.pos.lat, gps.pos.lon], dG = ydBetween(me, g.c), k = Math.PI/180, co = Math.cos(me[0]*k);
   const xy = p => [(p[1]-me[1])*co, p[0]-me[0]], G = xy(g.c), GL = Math.sqrt(G[0]*G[0]+G[1]*G[1]) || 1e-9, out = [];
@@ -443,6 +462,7 @@ function gpsHtml(){ const r = S.rounds[S.ui.rid]; if(!r) return "";
     <p class="sub">그린 앞 <b>${d.front}</b> · 뒤 <b>${d.back}</b> · 오차 약 ±${d.acc}야드 · 깃발 위치는 직접 보고 판단하세요</p>
     ${d.up==null ? "" : `<p class="sub"><b>${upText(d.up)}</b>${Math.abs(d.up)>=2 ? ` · 칠 거리 약 <b>${d.mid+d.up}</b>야드` : ""}</p>`}${off}
     ${(bl=>bl.length?`<div style="margin:8px 0"><b style="font-size:12px;color:var(--muted);display:block">벙커 (닿는 거리 ~ 넘기는 거리)</b>${bl.map(x=>`<div class="field" style="padding:3px 0"><span>${x.name}</span><b class="num" style="font-size:18px">${x.near} ~ ${x.far}</b></div>`).join("")}</div>`:"")(bunkerList(r.course, S.ui.hole))}
+    ${(wl=>wl.length?`<div style="margin:8px 0"><b style="font-size:12px;color:var(--muted);display:block">물 (시작 ~ 끝 · 앞 물은 넘기는 거리)</b>${wl.map(x=>`<div class="field" style="padding:3px 0"><span>${x.name}</span><b class="num" style="font-size:18px;color:#1f6fb5">${x.near}${x.far?" ~ "+x.far:" 부터"}</b></div>`).join("")}</div>`:"")(waterList(r.course, S.ui.hole))}
     <p class="sub" style="font-size:11px">그린·벙커 위치 자료 © OpenStreetMap 기여자 · 높낮이 자료 USGS 3DEP · 지도에 없는 벙커는 나오지 않습니다</p>`; }
 function paintGps(){ const el = document.getElementById("gpsbox"); if(el) el.innerHTML = gpsHtml(); else gpsUnwatch();
   const ms = document.getElementById("mapsvg"), r = S.rounds[S.ui.rid]; if(ms && r && S.ui.map) ms.innerHTML = holeMapSvg(r.course, S.ui.hole); }
@@ -453,6 +473,7 @@ function speakHole(force){ const r = S.rounds[S.ui.rid]; if(!r) return;
   let t = k+"번 홀. 파 "+par+". ";
   t += d && d.mid<=1500 ? "그린 중앙까지 "+d.mid+"야드. 그린 앞 "+d.front+", 뒤 "+d.back+"야드. "+(d.up!=null && Math.abs(d.up)>=2 ? upText(d.up).replace(/[()]/g,"")+". 칠 거리 약 "+(d.mid+d.up)+"야드. " : "") : yardOf(c,k,teeIdx(r))+"야드 홀입니다. ";
   if(d && d.mid<=1500) bunkerList(c,k).slice(0,3).forEach(x=>{ t += x.name+" "+x.near+"야드, 넘기려면 "+x.far+"야드. "; });
+  if(d && d.mid<=1500) waterList(c,k).slice(0,2).forEach(x=>{ t += waterText(x)+". "; });
   t += COURSES[c].tips[k-1]+" "; t += bogeyPlan(c,k,yardOf(c,k,teeIdx(r))).filter(x=>x.charAt(0)!=="(").slice(0,3).join(" ")+" "; if(note) t += "내 메모. "+note+". ";
   if(ad.k) ad.list.forEach(x=>{ t += x.h+". "+x.t+" "; });
   const u = new SpeechSynthesisUtterance(t); u.lang = "ko-KR"; u.rate = 1; gps.msg = ""; ss.speak(u); }
@@ -517,7 +538,8 @@ function aiContext(r){ const c = r.course, k = S.ui.hole, par = parOf(c,k), d = 
   L.push("코스: RTJ Grand National "+COURSES[c].name+" "+k+"번 홀, 파 "+par+", "+TEES[teeIdx(r)]+" 티 기준 "+yardOf(c,k,teeIdx(r))+"야드");
   if(d && d.mid<=1500){ L.push("지금 위치(GPS, 오차 약 "+d.acc+"야드): 그린 중앙까지 "+d.mid+"야드, 그린 앞 "+d.front+"야드, 그린 뒤 "+d.back+"야드");
     if(d.up!=null) L.push("높낮이(고도 자료): "+upText(d.up)+(Math.abs(d.up)>=2 ? ", 높낮이를 반영한 칠 거리 약 "+(d.mid+d.up)+"야드" : "")+". 발밑 경사(왼발 내리막 등)는 알 수 없음");
-    const bl = bunkerList(c,k); if(bl.length) L.push("앞쪽 벙커(닿는 거리~넘기는 거리, 야드): "+bl.map(x=>x.name+" "+x.near+"~"+x.far).join(", ")); }
+    const bl = bunkerList(c,k); if(bl.length) L.push("앞쪽 벙커(닿는 거리~넘기는 거리, 야드): "+bl.map(x=>x.name+" "+x.near+"~"+x.far).join(", "));
+    const wl = waterList(c,k); if(wl.length) L.push("물(지도 자료, 야드): "+wl.map(waterText).join(", ")); }
   else if(d) L.push("지금 위치: 골프장 밖(집 등에서 연습으로 묻는 중). 남은 거리를 되묻지 말고, 이 홀 티에서 치는 상황으로 보고 답할 것");
   else L.push("지금 위치: GPS가 아직 위치를 못 잡음. 남은 거리를 되묻지 말고 티에서 치는 상황으로 보고 답하되, 골퍼가 질문에서 거리를 말했으면 그 거리를 쓸 것");
   L.push("코스 안내: "+COURSES[c].tips[k-1]);

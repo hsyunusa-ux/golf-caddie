@@ -389,7 +389,7 @@ function vHome(){
   else h += '<div class="list">'+rs.map(r=>{ const t=totals(r);
     return `<button class="item" data-act="view" data-v="${r.id}"><span class="sco num">${t.k?t.s:"–"}</span><span class="t"><b>${COURSES[r.course].name} · ${esc(md(r.date))}</b><span>${t.k}홀 · ${t.k?toParText(t.d):""}</span></span>${r.done?"":'<span class="tag">진행 중</span>'}</button>`; }).join("")+'</div>';
   h += `</section>`;
-  h += `<section class="card"><h2>기록 백업</h2><p class="sub">기록은 이 휴대폰 안에만 저장됩니다. 휴대폰을 바꾸거나 인터넷 기록을 지우면 사라지니, 가끔 백업 파일을 받아 두세요.</p><div class="row"><button class="btn grow" data-act="backup">백업 파일 받기</button><label class="btn grow" style="display:flex;align-items:center;justify-content:center" for="restore">백업 불러오기</label><input type="file" id="restore" accept="application/json,.json" hidden></div><p class="sub" id="bkmsg" role="status"></p></section>`;
+  h += `<section class="card"><h2>기록 백업</h2><p class="sub">기록은 이 휴대폰 안에만 저장됩니다. 휴대폰을 바꾸거나 인터넷 기록을 지우면 사라지니, 가끔 백업 파일을 받아 두세요.</p><div class="row"><button class="btn grow" data-act="backup">백업 파일 받기</button><label class="btn grow" style="display:flex;align-items:center;justify-content:center" for="restore">백업 불러오기</label><input type="file" id="restore" accept="application/json,.json" hidden></div><div class="row" style="margin-top:8px"><button class="btn primary grow" data-act="share">구글 드라이브로 보내기</button></div><p class="sub">누른 뒤 뜨는 창에서 "드라이브"를 고르면 엑셀로 열 수 있는 기록 파일이 저장됩니다.</p><p class="sub" id="bkmsg" role="status"></p></section>`;
   return h;
 }
 
@@ -532,6 +532,7 @@ document.addEventListener("click", ev=>{
   else if(a==="resume"){ const x=S.rounds[v]; if(x){ if(x.done){ x.done=false; touchRound(x); } S.ui.rid=v; S.ui.tab="play"; S.ui.view=null;
       let n=1; while(n<18 && x.holes[n]) n++; S.ui.hole = x.holes[n] ? 1 : n; } }
   else if(a==="teepick"){ S.ui.tee = +v; }
+  else if(a==="share"){ shareCsv(); return; }
   else if(a==="backup"){ const blob = new Blob([JSON.stringify({app:"golfcaddie", v:1, rounds:S.rounds, holes:S.holes})], {type:"application/json"}); const u = URL.createObjectURL(blob), l = document.createElement("a"); l.href = u; l.download = "골프캐디_백업_"+today()+".json"; document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(u), 5000); return; }
   else if(a==="view"){ S.ui.view = v; }
   else if(a==="back"){ S.ui.view = null; }
@@ -557,6 +558,21 @@ document.addEventListener("input", ev=>{
 });
 document.addEventListener("focusout", ()=>{ if(needRender) setTimeout(()=>{ const a=document.activeElement; if(needRender && !(a && (a.tagName==="INPUT"||a.tagName==="TEXTAREA"))) render(); }, 50); });
 
+function csvAll(){ const q = x => { x = String(x==null?"":x); if(/^[=+\-@]/.test(x)) x = "'"+x; return '"'+x.replace(/"/g,'""')+'"'; };
+  const TD = {fw:"페어웨이/온그린", L:"왼쪽", R:"오른쪽", pen:"벌타"};
+  const rows = [["날짜","코스","티","홀","파","야드","타수","파대비","퍼팅","벌타","티샷","그린주변타수","실수","메모"].map(q).join(",")];
+  Object.keys(S.rounds).map(id=>S.rounds[id]).filter(r=>r && r.holes).sort((a,b)=>String(a.date).localeCompare(String(b.date))).forEach(r=>{
+    Object.keys(r.holes).map(Number).sort((a,b)=>a-b).forEach(n=>{ const e = r.holes[n], par = parOf(r.course,n);
+      rows.push([q(r.date), q(COURSES[r.course].name), q(TEES[teeIdx(r)]), n, par, yardOf(r.course,n,teeIdx(r)), e.score, e.score-par, e.putts, e.pen||0, q(TD[e.tee]||""), e.around||0, q((e.miss||[]).map(m=>MISS[m]||m).join(" / ")), q(e.memo||"")].join(",")); }); });
+  return {text:"\ufeff"+rows.join("\r\n"), count:rows.length-1}; }
+function saveFile(blob, name){ const u = URL.createObjectURL(blob), l = document.createElement("a"); l.href = u; l.download = name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(u), 5000); }
+function shareCsv(){ const say = t => { const m = document.getElementById("bkmsg"); if(m) m.textContent = t; };
+  const c = csvAll(); if(!c.count){ say("아직 보낼 기록이 없습니다."); return; }
+  const name = "골프캐디_기록_"+today()+".csv"; let f = null;
+  try{ f = new File([c.text], name, {type:"text/csv"}); }catch(e){}
+  if(f && navigator.canShare && navigator.canShare({files:[f]})){
+    navigator.share({files:[f], title:"골프 캐디 기록"}).then(()=>say("보내기 창을 열었습니다. 드라이브에 저장됐는지 확인하세요."), e=>{ if(e && e.name==="AbortError") say("보내기를 취소했습니다."); else { saveFile(f, name); say("보내기 창을 열 수 없어 휴대폰 다운로드 폴더에 저장했습니다."); } });
+  } else { saveFile(new Blob([c.text], {type:"text/csv"}), name); say("이 휴대폰에서는 보내기 창을 열 수 없어 다운로드 폴더에 저장했습니다."); } }
 document.addEventListener("change", ev=>{ const el = ev.target; if(el.id!=="restore" || !el.files || !el.files[0]) return;
   const rd = new FileReader();
   rd.onload = ()=>{ let msg; try{ const o = JSON.parse(rd.result); if(!o || o.app!=="golfcaddie" || !o.rounds) throw 0; let k = 0;

@@ -430,9 +430,24 @@ function bogeyPlan(c, n, yards){ const F = FACTS[c] && FACTS[c][n-1], par = parO
 /* ---------- 캐디에게 묻기 (AI) ---------- */
 const AIKEY = "golfcaddie.aikey";
 const CLUBS = [["D","드라이버"],["3W","3번 우드"],["5W","5번 우드"],["HY","하이브리드"],["4I","4번 아이언"],["5I","5번 아이언"],["6I","6번 아이언"],["7I","7번 아이언"],["8I","8번 아이언"],["9I","9번 아이언"],["PW","피칭"],["AW","어프로치(A·G)"],["SW","샌드"],["LW","로브"]];
-const AI_SYS = "당신은 골프 캐디입니다. 골퍼는 왼손잡이이고 보기 플레이어(90대 타수)입니다. 매 홀의 현실적인 목표는 보기입니다: 파3는 그린 근처에 보내 2퍼트, 파4는 3온 2퍼트, 파5는 4온 2퍼트. 파는 덤이고, 더블보기를 만드는 큰 실수(OB, 물, 벙커, 무리한 긴 클럽)를 피하는 것이 가장 중요합니다. 진짜 캐디처럼 이 골퍼의 지난 실수와 클럽 거리를 근거로 말하세요. 왼손잡이 기준으로 말하세요: 슬라이스는 왼쪽으로, 훅은 오른쪽으로 휩니다. 답은 음성으로 읽어 주므로 한국어 존댓말로 2~4문장, 짧고 분명하게, 기호·목록·마크다운 없이 쓰세요. 거리는 야드로 말하세요. 먼저 결론(클럽 또는 겨냥할 곳)을 말하고 이유를 한 가지만 덧붙이세요. 주어진 자료에 없는 코스 사실은 지어내지 마세요. 깃발 위치, 바람, 공이 놓인 상태는 골퍼가 말해 준 것만 압니다. 꼭 필요한 정보가 없으면 한 가지만 되물으세요. 무리한 공략보다 큰 실수를 피하는 안전한 선택을 우선하세요.";
+const AI_SYS = "당신은 골프 캐디입니다. 골퍼는 왼손잡이이고 보기 플레이어(90대 타수)입니다. 매 홀의 현실적인 목표는 보기입니다: 파3는 그린 근처에 보내 2퍼트, 파4는 3온 2퍼트, 파5는 4온 2퍼트. 파는 덤이고, 더블보기를 만드는 큰 실수(OB, 물, 벙커, 무리한 긴 클럽)를 피하는 것이 가장 중요합니다. 진짜 캐디처럼 이 골퍼의 지난 실수와 클럽 거리를 근거로 말하세요. 왼손잡이 기준으로 말하세요: 슬라이스는 왼쪽으로, 훅은 오른쪽으로 휩니다. 답은 음성으로 읽어 주므로 한국어 존댓말로 2~4문장, 짧고 분명하게, 기호·목록·마크다운 없이 쓰세요. 거리는 야드로 말하세요. 먼저 결론(클럽 또는 겨냥할 곳)을 말하고 이유를 한 가지만 덧붙이세요. 주어진 자료에 없는 코스 사실은 지어내지 마세요. 깃발 위치, 바람, 공이 놓인 상태는 골퍼가 말해 준 것만 압니다. 꼭 필요한 정보가 없으면 한 가지만 되물으세요. 무리한 공략보다 큰 실수를 피하는 안전한 선택을 우선하세요. 멘탈도 캐디의 일입니다: 오늘 흐름 자료를 보고, 직전 홀이 더블보기 이상이거나 같은 실수가 이어지고 있으면 먼저 한 문장으로 차분하게 끊어 주고(자책하게 하거나 길게 위로하지 말 것), 이번 샷에서 지킬 생각이나 동작을 딱 한 가지만 주세요. 스윙 교정은 한 번에 하나만 말하고 기술 설명을 늘어놓지 마세요. 흐름이 좋을 때는 욕심내지 말고 같은 리듬을 지키게 하세요. 지난 홀 점수를 만회하려는 공략은 권하지 마세요. 훈계하지 말고 같은 편인 캐디처럼 말하세요. 홀 브리핑을 부탁받으면 5문장까지 써도 됩니다: 겨냥할 곳과 클럽, 꼭 피할 것 하나, 지금 흐름에 맞는 한마디.";
 const ai = {busy:false, listening:false, q:"", a:"", err:"", hole:"", prev:"", keymsg:"", rec:null};
 const aiKey = () => { try{ return localStorage.getItem(AIKEY) || ""; }catch(e){ return ""; } };
+function holeTags(e, par){ const t = teeTags(e).filter(x=>x!=="fw").map(x=>"티샷 "+teeLabel(x,par)).concat((e.miss||[]).map(missLabel), (e.pm||[]).map(m=>"퍼팅 "+(PUTT[m]||m))); if((e.putts||0)>=3) t.push("3퍼트"); if((e.pen||0)>0) t.push("벌타 "+e.pen); return t; }
+function flowText(r){ const cur = S.ui.hole, done = Object.keys(r.holes).map(Number).filter(k=>k!==cur).sort((a,b)=>a-b), L = []; if(!done.length) return L;
+  const rows = done.map(k=>{ const e = r.holes[k], p = parOf(r.course,k); return {k, d:e.score-p, tags:holeTags(e,p), e, p}; });
+  L.push("오늘 홀별 결과(최근 순서대로 마지막 6개): "+rows.slice(-6).map(x=>x.k+"번 파"+x.p+" "+x.e.score+"타("+relText(x.d)+")"+(x.tags.length?" "+x.tags.join("·"):"")).join(" / "));
+  const last = rows[rows.length-1]; let streak = 0; for(let i=rows.length-1;i>=0 && rows[i].d>=2;i--) streak++;
+  L.push("직전에 친 홀: "+last.k+"번 "+scoreName(last.d)+(streak>=2 ? " (더블보기 이상이 "+streak+"홀 연속)" : ""));
+  const cnt = {}; rows.forEach(x=>x.tags.forEach(t=>{ if(t.indexOf("벌타")!==0) cnt[t] = (cnt[t]||0)+1; }));
+  const rep2 = Object.keys(cnt).filter(t=>cnt[t]>=2).sort((a,b)=>cnt[b]-cnt[a]).map(t=>t+" "+cnt[t]+"번");
+  if(rep2.length) L.push("오늘 되풀이된 실수: "+rep2.join(", "));
+  const l3 = rows.slice(-3); if(l3.length===3 && l3.every(x=>x.d<=1)) L.push("최근 3홀은 모두 보기 이하로 흐름이 좋음");
+  return L; }
+function habitText(exceptRid){ const rs = roundsList().filter(x=>x.id!==exceptRid && holeCount(x)>=9).slice(0,5); if(!rs.length) return "";
+  const c = {}; let holes = 0; rs.forEach(x=>{ for(const k in x.holes){ holes++; holeTags(x.holes[k], parOf(x.course,+k)).forEach(t=>{ if(t.indexOf("벌타")!==0) c[t] = (c[t]||0)+1; }); } });
+  const top = Object.keys(c).sort((a,b)=>c[b]-c[a]).slice(0,5).map(t=>t+" "+c[t]+"번"); const st = stats(rs);
+  return "최근 "+rs.length+"라운드("+holes+"홀) 평균 "+f1(st.score18)+"타. 자주 나온 문제: "+(top.length?top.join(", "):"기록 없음"); }
 function aiContext(r){ const c = r.course, k = S.ui.hole, par = parOf(c,k), d = greenDist(c,k), ad = advise(c,k,r.id), note = noteOf(c,k), t = totals(r), L = [];
   L.push("코스: RTJ Grand National "+COURSES[c].name+" "+k+"번 홀, 파 "+par+", "+TEES[teeIdx(r)]+" 티 기준 "+yardOf(c,k,teeIdx(r))+"야드");
   if(d && d.mid<=1500){ L.push("지금 위치(GPS, 오차 약 "+d.acc+"야드): 그린 중앙까지 "+d.mid+"야드, 그린 앞 "+d.front+"야드, 그린 뒤 "+d.back+"야드");
@@ -445,6 +460,7 @@ function aiContext(r){ const c = r.course, k = S.ui.hole, par = parOf(c,k), d = 
   const cl = CLUBS.filter(x=>S.clubs && S.clubs[x[0]]).map(x=>x[1]+" "+S.clubs[x[0]]);
   L.push(cl.length ? "골퍼의 클럽별 평소 거리(야드): "+cl.join(", ") : "클럽별 거리: 입력 안 됨. 클럽 이름 대신 보내야 할 거리로 답할 것");
   if(t.k) L.push("오늘 지금까지: "+t.k+"홀 "+toParText(t.d));
+  flowText(r).forEach(x=>L.push(x)); const hb = habitText(r.id); if(hb) L.push(hb);
   if(ai.prev) L.push("이 홀에서 방금 나눈 대화: "+ai.prev);
   return L.join("\n"); }
 function sayText(t){ const ss = window.speechSynthesis; if(!ss || typeof SpeechSynthesisUtterance==="undefined" || !t) return; ss.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = "ko-KR"; ss.speak(u); }
@@ -481,6 +497,7 @@ function listen(){ if(ai.busy) return;
 function askHtml(){ const r = S.rounds[S.ui.rid]; if(!r) return "";
   const id = S.ui.rid+"-"+S.ui.hole; if(ai.hole!==id){ ai.hole = id; ai.q = ""; ai.a = ""; ai.err = ""; ai.prev = ""; }
   let h = `<div class="row"><button class="btn primary grow" data-act="ask">${ai.listening?"듣는 중… (다시 누르면 멈춤)":ai.busy?"캐디가 생각하는 중…":"캐디에게 묻기 (말하기)"}</button><button class="btn" data-act="askq" data-v="여기서 어떻게 치는 게 좋을까요?">어떻게 칠까?</button></div>
+    <div class="row" style="margin-top:6px"><button class="btn grow" data-act="askq" data-v="이 홀 티샷 전에 브리핑해 주세요. 어디를 보고 무엇으로 칠지, 꼭 피할 것 하나, 그리고 지금 제 흐름에 맞는 마음가짐 한마디를 알려 주세요.">홀 브리핑</button><button class="btn grow" data-act="askq" data-v="방금 실수해서 마음이 흔들립니다. 오늘 흐름을 보고, 다음 샷 전에 마음을 잡을 수 있게 짧게 말해 주세요.">멘탈 잡아 줘</button></div>
     <div class="row" style="margin-top:6px"><input type="text" id="askq" maxlength="200" placeholder="글로 묻기 · 예: 앞바람인데 몇 번?" autocomplete="off" style="flex:1;min-width:0"><button class="btn" data-act="asksend">보내기</button></div>`;
   if(ai.q) h += `<p class="sub">질문: ${esc(ai.q)}</p>`;
   if(ai.a) h += `<div class="note"><b style="font-size:12px;color:var(--muted);display:block">캐디</b>${esc(ai.a)}</div><div class="row"><button class="btn small" data-act="asksay">다시 듣기</button></div>`;
